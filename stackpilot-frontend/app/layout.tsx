@@ -103,6 +103,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){try{if(window.location.pathname!=="/")return;var t=localStorage.getItem("access_token")||localStorage.getItem("token");var ts=localStorage.getItem("login_timestamp");if(t&&ts&&Date.now()-parseInt(ts,10)<=14400000){document.documentElement.classList.add("auth-redirecting");}}catch(e){}})();',
+          }}
+        />
+      </head>
       <body
         className={`${inter.variable} ${calSans.variable} ${jetbrainsMono.variable} font-sans premium-theme`}
       >

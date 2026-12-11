@@ -586,14 +586,16 @@ html.has-custom-cursor select {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 0;
+  width: 100%;
   height: 2px;
   background: #f5c842;
-  transition: width 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
 .metric-card:hover .metric-border {
-  width: 100%;
+  transform: scaleX(1);
 }
 
 @media (max-width: 1024px) {
@@ -671,25 +673,6 @@ html.has-custom-cursor select {
   height: 600px;
   border-radius: 20px;
   overflow: hidden;
-}
-
-/* Stats */
-.premium-stats-section {
-  padding: 120px 0;
-}
-
-.premium-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 80px;
-  text-align: center;
-}
-
-.premium-stat-number {
-  font-family: var(--font-display);
-  font-size: 80px;
-  font-weight: 900;
-  margin-bottom: 10px;
 }
 
 /* How It Works */
@@ -819,6 +802,11 @@ html.has-custom-cursor select {
   min-height: 100vh;
 }
 
+html.auth-redirecting .premium-landing-root {
+  opacity: 0;
+  pointer-events: none;
+}
+
 #main {
   scroll-margin-top: 80px;
 }
@@ -829,7 +817,6 @@ html.has-custom-cursor select {
   }
 
   .premium-tabs-container,
-  .premium-stats-grid,
   .premium-footer-content {
     grid-template-columns: 1fr;
   }
