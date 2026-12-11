@@ -7,8 +7,8 @@ import { authUtil } from "@/lib/api/auth";
 import { PremiumHero } from "./premium-hero";
 import { PremiumPageLayout } from "./premium-page-layout";
 
-const PremiumFeatures = dynamic(() =>
-  import("./premium-features").then((mod) => mod.PremiumFeatures),
+const FeaturesIndex = dynamic(() =>
+  import("./features-index").then((mod) => mod.FeaturesIndex),
 );
 const PremiumStats = dynamic(() =>
   import("./premium-stats").then((mod) => mod.PremiumStats),
@@ -47,7 +47,7 @@ export function PremiumLandingContainer() {
           onGetStarted={handleGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}
         />
-        <PremiumFeatures />
+        <FeaturesIndex />
         <PremiumStats />
         <PremiumHowItWorks />
         <PremiumCTA onGetStarted={handleGetStarted} />

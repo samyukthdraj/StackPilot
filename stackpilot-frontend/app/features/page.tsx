@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import { PremiumPageLayout } from "@/components/landing/premium-page-layout";
-import { PremiumFeatures } from "@/components/landing/premium-features";
+import { FeaturesIndex } from "@/components/landing/features-index";
 
 export const metadata: Metadata = {
   title: "Features | StackPilot",
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <PremiumPageLayout>
-      <div className="pt-24 pb-10">
-        <PremiumFeatures />
+      <div className="pt-24">
+        <FeaturesIndex />
       </div>
     </PremiumPageLayout>
   );
