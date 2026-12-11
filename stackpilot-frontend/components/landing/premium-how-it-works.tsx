@@ -161,7 +161,7 @@ export function PremiumHowItWorks() {
               y1="0"
               x2="2"
               y2="100"
-              stroke="rgba(13, 13, 13, 0.14)"
+              stroke="var(--hairline-on-light)"
               strokeWidth="2"
               vectorEffect="non-scaling-stroke"
             />
