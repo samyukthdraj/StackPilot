@@ -1,17 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { M1_MAX_PROGRESS, type QualityTier } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
+import {
+  runProjectedDiagnostics,
+  type MeasuredLocalBounds,
+} from "./projection";
 import { getShotIdForProgress, getShotLabel } from "./state";
 import { runReversibilityCheck, type ReversibilityReport } from "./timeline";
+
+export interface SheetBrightnessSample {
+  r: number;
+  g: number;
+  b: number;
+  luminanceRatioPct: number;
+}
+
+export interface FramePerfTelemetry {
+  fps: number;
+  avgFrameMs: number;
+  p95FrameMs: number;
+  inputToRenderLatencyMs: number | null;
+  renderMode: string;
+}
 
 interface DebugHudProps {
   progress: number;
   maxRange: number;
   fullUnlocked: boolean;
   onToggleFullUnlock: () => void;
-  fps: number;
+  telemetry: FramePerfTelemetry;
   probeFps: number | null;
   tier: QualityTier;
   onTierChange: (tier: QualityTier) => void;
@@ -21,6 +40,10 @@ interface DebugHudProps {
   speedSamples: readonly SpeedSample[];
   assertionWarnings: readonly string[];
   currentCameraPos: readonly [number, number, number];
+  sheetBrightness: SheetBrightnessSample | null;
+  navHeightPx: number;
+  measuredBounds: ReadonlyMap<number, MeasuredLocalBounds>;
+  timelineSampleU?: (p: number) => number;
 }
 
 export function FilmDebugHud({
@@ -28,7 +51,7 @@ export function FilmDebugHud({
   maxRange,
   fullUnlocked,
   onToggleFullUnlock,
-  fps,
+  telemetry,
   probeFps,
   tier,
   onTierChange,
@@ -38,8 +61,12 @@ export function FilmDebugHud({
   speedSamples,
   assertionWarnings,
   currentCameraPos,
+  sheetBrightness,
+  navHeightPx,
+  measuredBounds,
 }: DebugHudProps) {
   const [expanded, setExpanded] = useState(true);
+  const [showLayoutCheck, setShowLayoutCheck] = useState(false);
   const [revReport, setRevReport] = useState<ReversibilityReport | null>(null);
 
   const { waypoints } = getFilmCameraPath();
@@ -48,6 +75,32 @@ export function FilmDebugHud({
     0.001,
     ...speedSamples.map((s) => Math.abs(s.speed)),
   );
+
+  const diagnostics = useMemo(() => {
+    if (!showLayoutCheck) return null;
+    const path = getFilmCameraPath();
+    const { curvePath, evaluateLookAt, waypointMap } = path;
+    return runProjectedDiagnostics((p, outPos, outLook) => {
+      let u = 0;
+      if (p <= 0.13) {
+        u = (p / 0.13) * waypointMap.lift.u;
+      } else if (p <= 0.2) {
+        u =
+          waypointMap.lift.u +
+          ((p - 0.13) / 0.07) * (waypointMap.liftEnd.u - waypointMap.lift.u);
+      } else if (p <= 0.27) {
+        u =
+          waypointMap.liftEnd.u +
+          ((p - 0.2) / 0.07) * (waypointMap.score.u - waypointMap.liftEnd.u);
+      } else {
+        u =
+          waypointMap.score.u +
+          ((p - 0.27) / 0.07) * (waypointMap.scoreEnd.u - waypointMap.score.u);
+      }
+      curvePath.getPointAt(u, outPos);
+      evaluateLookAt(u, outLook);
+    }, measuredBounds);
+  }, [showLayoutCheck, measuredBounds]);
 
   const speedPolyline = speedSamples
     .map((s, idx) => {
@@ -69,7 +122,7 @@ export function FilmDebugHud({
         <div className="film-debug-badges">
           <span className="film-debug-badge">p={progress.toFixed(3)}</span>
           <span className="film-debug-badge">{shotLabel}</span>
-          <span className="film-debug-badge">{fps} FPS</span>
+          <span className="film-debug-badge">{telemetry.fps} FPS</span>
           <span className="film-debug-badge">Tier: {tier}</span>
           {probeFps !== null && (
             <span className="film-debug-badge">Probe: {probeFps} FPS</span>
@@ -82,6 +135,27 @@ export function FilmDebugHud({
         >
           {expanded ? "Hide Details" : "Show Details"}
         </button>
+      </div>
+
+      <div className="film-debug-badges" style={{ marginBottom: 8 }}>
+        <span className="film-debug-badge">
+          avg {telemetry.avgFrameMs.toFixed(2)}ms · p95{" "}
+          {telemetry.p95FrameMs.toFixed(2)}ms
+        </span>
+        <span className="film-debug-badge">
+          90% Lat:{" "}
+          {telemetry.inputToRenderLatencyMs !== null
+            ? `${telemetry.inputToRenderLatencyMs.toFixed(0)}ms`
+            : "scroll to sample"}
+        </span>
+        <span className="film-debug-badge">{telemetry.renderMode}</span>
+        <span className="film-debug-badge">--nav-h: {navHeightPx}px</span>
+        {sheetBrightness && (
+          <span className="film-debug-badge">
+            Sheet Lum: {sheetBrightness.luminanceRatioPct.toFixed(1)}% (rgb{" "}
+            {sheetBrightness.r},{sheetBrightness.g},{sheetBrightness.b})
+          </span>
+        )}
       </div>
 
       <div className="film-debug-controls">
@@ -135,6 +209,13 @@ export function FilmDebugHud({
           >
             Test Reversibility
           </button>
+          <button
+            type="button"
+            onClick={() => setShowLayoutCheck((v) => !v)}
+            className={`film-debug-btn ${showLayoutCheck ? "is-active" : ""}`}
+          >
+            Safe Zones / Overlaps
+          </button>
         </div>
       </div>
 
@@ -182,6 +263,38 @@ export function FilmDebugHud({
               Reversibility ({revReport.stepsChecked} pts fwd/rev):{" "}
               {revReport.passed ? "PASS" : "FAIL"} · maxDelta=
               {revReport.maxStateDelta.toExponential(1)}
+            </div>
+          )}
+
+          {diagnostics && (
+            <div className="film-debug-table-wrap">
+              <div className="film-debug-sub">
+                Live Check: Safe Violations={diagnostics.totalSafeViolations} ·
+                Overlaps={diagnostics.totalWordOverlaps} (bounds:{" "}
+                {measuredBounds.size}/20 synced)
+              </div>
+              <table className="film-debug-table">
+                <thead>
+                  <tr>
+                    <th>VP</th>
+                    <th>p</th>
+                    <th>Overlap</th>
+                    <th>SafeErr</th>
+                    <th>MaxCap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {diagnostics.overlapRows.map((r) => (
+                    <tr key={`${r.viewport}-${r.progress}`}>
+                      <td>{r.viewport}</td>
+                      <td>{r.progress.toFixed(2)}</td>
+                      <td>{r.overlapCount}</td>
+                      <td>{r.safeViolations}</td>
+                      <td>{r.maxCapPx.toFixed(1)}px</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 

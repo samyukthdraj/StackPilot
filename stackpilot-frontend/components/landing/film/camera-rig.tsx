@@ -5,10 +5,9 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { QualityTier } from "./constants";
 import { getFilmCameraPath } from "./camera-path";
+import { applyCameraProjectionOffset } from "./projection";
 import type { FilmState } from "./state";
 
-const BASE_FOV_DESKTOP = 40;
-const BASE_FOV_PORTRAIT = 52;
 const PARALLAX_MAX_DEG = 2.4;
 
 const _pos = new THREE.Vector3();
@@ -19,16 +18,17 @@ interface CameraRigProps {
   stateRef: React.RefObject<FilmState>;
   tier: QualityTier;
   prefersReducedMotion: boolean;
+  navHeightPx: number;
 }
 
 export function CameraRig({
   stateRef,
   tier,
   prefersReducedMotion,
+  navHeightPx,
 }: CameraRigProps) {
   const invalidate = useThree((s) => s.invalidate);
   const pointerRef = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
-  const lastAspectRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (prefersReducedMotion || tier === "LOW") return;
@@ -55,29 +55,6 @@ export function CameraRig({
 
   useFrame((rootState, delta) => {
     const cam = rootState.camera as THREE.PerspectiveCamera;
-    const aspect =
-      rootState.size.width / Math.max(1, rootState.size.height);
-
-    if (
-      "fov" in cam &&
-      (lastAspectRef.current === null ||
-        Math.abs(lastAspectRef.current - aspect) > 0.005)
-    ) {
-      let nextFov = BASE_FOV_DESKTOP;
-      if (aspect < 1.0) {
-        const portraitT = THREE.MathUtils.clamp((1.0 - aspect) / 0.55, 0, 1);
-        nextFov = THREE.MathUtils.lerp(
-          BASE_FOV_DESKTOP,
-          BASE_FOV_PORTRAIT,
-          portraitT,
-        );
-      }
-      cam.fov = nextFov;
-      cam.aspect = aspect;
-      cam.updateProjectionMatrix();
-      lastAspectRef.current = aspect;
-    }
-
     const state = stateRef.current;
     const { curvePath, evaluateLookAt } = getFilmCameraPath();
 
@@ -104,14 +81,17 @@ export function CameraRig({
         0,
       );
       _pos.add(_offset);
-
-      if (Math.abs(p.tx - p.x) > 0.002 || Math.abs(p.ty - p.y) > 0.002) {
-        rootState.invalidate();
-      }
     }
 
-    cam.position.copy(_pos);
-    cam.lookAt(_look);
+    applyCameraProjectionOffset(
+      cam,
+      rootState.size.width,
+      rootState.size.height,
+      navHeightPx,
+      _pos,
+      _look,
+      state.progress,
+    );
   });
 
   return null;

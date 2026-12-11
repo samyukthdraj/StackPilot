@@ -11,7 +11,11 @@ import { SampleSheet } from "./sheet";
 import { FloatingWords } from "./words";
 import { WeightedColumns } from "./columns";
 import { VoidDust } from "./dust";
+import type { FramePerfTelemetry, SheetBrightnessSample } from "./debug-hud";
+import type { MeasuredLocalBounds } from "./projection";
 import type { FilmState } from "./state";
+
+const CREAM_LUMINANCE = 0.2126 * 245 + 0.7152 * 240 + 0.0722 * 232;
 
 function DebugPathOverlay() {
   const { camLine, lookLine, cornerArcMarkers } = useMemo(() => {
@@ -75,30 +79,45 @@ function DebugPathOverlay() {
 
 interface DemandBridgeProps {
   onRegisterInvalidate: (fn: (() => void) | null) => void;
+  onStepFrame: (dtSec: number, nowMs: number) => boolean;
+  onGetLatencyMs: () => number | null;
   isProbeActive: boolean;
   onProbeComplete: (measuredFps: number) => void;
-  onFpsSample?: (fps: number) => void;
+  onTelemetrySample: (telemetry: FramePerfTelemetry) => void;
+  onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
   stateRef: React.RefObject<FilmState>;
   isInViewport: boolean;
   prefersReducedMotion: boolean;
+  debugMode: boolean;
 }
+
+const FRAME_BUFFER_LEN = 60;
 
 function DemandBridge({
   onRegisterInvalidate,
+  onStepFrame,
+  onGetLatencyMs,
   isProbeActive,
   onProbeComplete,
-  onFpsSample,
+  onTelemetrySample,
+  onSheetBrightnessSample,
   stateRef,
   isInViewport,
   prefersReducedMotion,
+  debugMode,
 }: DemandBridgeProps) {
   const invalidate = useThree((s) => s.invalidate);
   const probeStartRef = useRef<number | null>(null);
   const probeFramesRef = useRef(0);
   const probeDoneRef = useRef(false);
-  const lastDriftMsRef = useRef(0);
-  const fpsWindowStartRef = useRef(0);
-  const fpsWindowFramesRef = useRef(0);
+
+  const frameTimesRef = useRef(new Float32Array(FRAME_BUFFER_LEN));
+  const frameWriteIdxRef = useRef(0);
+  const frameSampleCountRef = useRef(0);
+  const prevNowRef = useRef<number | null>(null);
+  const lastUiReportRef = useRef(0);
+  const lastBrightnessSampleRef = useRef(0);
+  const pixelBufRef = useRef(new Uint8Array(4));
 
   useEffect(() => {
     onRegisterInvalidate(invalidate);
@@ -108,21 +127,34 @@ function DemandBridge({
     };
   }, [invalidate, onRegisterInvalidate]);
 
-  useFrame((rootState) => {
-    const now = performance.now();
+  useEffect(() => {
+    const onVisChange = () => {
+      if (!document.hidden && isInViewport) {
+        invalidate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => document.removeEventListener("visibilitychange", onVisChange);
+  }, [isInViewport, invalidate]);
 
-    if (fpsWindowStartRef.current === 0) {
-      fpsWindowStartRef.current = now;
-    }
-    fpsWindowFramesRef.current += 1;
-    const windowElapsed = now - fpsWindowStartRef.current;
-    if (windowElapsed >= 450) {
-      onFpsSample?.(
-        Math.round((fpsWindowFramesRef.current * 1000) / windowElapsed),
+  useFrame((rootState, delta) => {
+    const now = performance.now();
+    const prevNow = prevNowRef.current;
+    prevNowRef.current = now;
+
+    if (prevNow !== null) {
+      const elapsedMs = Math.min(250, Math.max(0.5, now - prevNow));
+      const idx = frameWriteIdxRef.current % FRAME_BUFFER_LEN;
+      frameTimesRef.current[idx] = elapsedMs;
+      frameWriteIdxRef.current += 1;
+      frameSampleCountRef.current = Math.min(
+        FRAME_BUFFER_LEN,
+        frameSampleCountRef.current + 1,
       );
-      fpsWindowStartRef.current = now;
-      fpsWindowFramesRef.current = 0;
     }
+
+    const dtSec = Math.min(0.05, Math.max(0.001, delta));
+    const hasPendingSmooth = onStepFrame(dtSec, now);
 
     if (isProbeActive && !probeDoneRef.current) {
       if (probeStartRef.current === null) {
@@ -134,54 +166,92 @@ function DemandBridge({
       if (elapsedSec >= 1.0) {
         probeDoneRef.current = true;
         onProbeComplete(Math.round(probeFramesRef.current / elapsedSec));
-      } else {
-        rootState.invalidate();
       }
-      return;
     }
 
-    if (
-      isInViewport &&
-      !prefersReducedMotion &&
-      stateRef.current.progress < 0.35
-    ) {
-      if (now - lastDriftMsRef.current >= 33.3) {
-        lastDriftMsRef.current = now;
-        rootState.invalidate();
+    const isPageVisible =
+      typeof document === "undefined" ? true : !document.hidden;
+    const continuous =
+      (isInViewport && isPageVisible && !prefersReducedMotion) ||
+      (isProbeActive && !probeDoneRef.current);
+
+    if (now - lastUiReportRef.current >= 350 && frameSampleCountRef.current > 0) {
+      lastUiReportRef.current = now;
+      const count = frameSampleCountRef.current;
+      const copy: number[] = [];
+      let sum = 0;
+      for (let i = 0; i < count; i++) {
+        const v = frameTimesRef.current[i];
+        copy.push(v);
+        sum += v;
       }
+      copy.sort((a, b) => a - b);
+      const avgMs = sum / count;
+      const p95Idx = Math.min(count - 1, Math.floor(count * 0.95));
+      const p95Ms = copy[p95Idx];
+
+      onTelemetrySample({
+        fps: Math.round(1000 / Math.max(1, avgMs)),
+        avgFrameMs: avgMs,
+        p95FrameMs: p95Ms,
+        inputToRenderLatencyMs: onGetLatencyMs(),
+        renderMode: continuous
+          ? "Continuous (in-view)"
+          : hasPendingSmooth
+            ? "Settling damp"
+            : "Paused (offscreen)",
+      });
+    }
+
+    // In debug mode, sample brightest sheet paper area in framebuffer when in S0
+    if (
+      debugMode &&
+      onSheetBrightnessSample &&
+      stateRef.current.progress <= 0.1 &&
+      now - lastBrightnessSampleRef.current >= 550
+    ) {
+      lastBrightnessSampleRef.current = now;
+      const glCtx = rootState.gl.getContext();
+      const dbW = glCtx.drawingBufferWidth;
+      const dbH = glCtx.drawingBufferHeight;
+      if (dbW > 0 && dbH > 0) {
+        let bestLum = -1;
+        let bestR = 0;
+        let bestG = 0;
+        let bestB = 0;
+        const startX = Math.floor(dbW * 0.5);
+        const endX = Math.floor(dbW * 0.86);
+        const startY = Math.floor(dbH * 0.16);
+        const endY = Math.floor(dbH * 0.84);
+        const stepX = Math.max(1, Math.floor((endX - startX) / 10));
+        const stepY = Math.max(1, Math.floor((endY - startY) / 10));
+        const px = pixelBufRef.current;
+
+        for (let y = startY; y <= endY; y += stepY) {
+          for (let x = startX; x <= endX; x += stepX) {
+            glCtx.readPixels(x, y, 1, 1, glCtx.RGBA, glCtx.UNSIGNED_BYTE, px);
+            const lum = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+            if (lum > bestLum) {
+              bestLum = lum;
+              bestR = px[0];
+              bestG = px[1];
+              bestB = px[2];
+            }
+          }
+        }
+        onSheetBrightnessSample({
+          r: bestR,
+          g: bestG,
+          b: bestB,
+          luminanceRatioPct: (bestLum / CREAM_LUMINANCE) * 100,
+        });
+      }
+    }
+
+    if (continuous || hasPendingSmooth) {
+      rootState.invalidate();
     }
   });
-
-  useEffect(() => {
-    if (!isInViewport) return;
-    if (prefersReducedMotion && !isProbeActive) return;
-
-    let rafId = 0;
-    let lastKick = 0;
-
-    const tick = (now: number) => {
-      const interval = isProbeActive && !probeDoneRef.current ? 0 : 33.3;
-      if (now - lastKick >= interval) {
-        lastKick = now;
-        invalidate();
-      }
-      if (
-        (isProbeActive && !probeDoneRef.current) ||
-        stateRef.current.progress < 0.35
-      ) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [
-    isInViewport,
-    isProbeActive,
-    prefersReducedMotion,
-    invalidate,
-    stateRef,
-  ]);
 
   return null;
 }
@@ -196,10 +266,15 @@ export interface FilmStageProps {
   prefersReducedMotion: boolean;
   debugMode: boolean;
   isInViewport: boolean;
+  navHeightPx: number;
   onRegisterInvalidate: (fn: (() => void) | null) => void;
+  onStepFrame: (dtSec: number, nowMs: number) => boolean;
+  onGetLatencyMs: () => number | null;
   isProbeActive: boolean;
   onProbeComplete: (fps: number) => void;
-  onFpsSample: (fps: number) => void;
+  onTelemetrySample: (telemetry: FramePerfTelemetry) => void;
+  onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
+  onMeasureWordBounds?: (id: number, bounds: MeasuredLocalBounds) => void;
   onContextLost: () => void;
   renderScenes?: (args: SceneRenderArgs) => React.ReactNode;
 }
@@ -210,10 +285,15 @@ export function FilmStage({
   prefersReducedMotion,
   debugMode,
   isInViewport,
+  navHeightPx,
   onRegisterInvalidate,
+  onStepFrame,
+  onGetLatencyMs,
   isProbeActive,
   onProbeComplete,
-  onFpsSample,
+  onTelemetrySample,
+  onSheetBrightnessSample,
+  onMeasureWordBounds,
   onContextLost,
   renderScenes,
 }: FilmStageProps) {
@@ -255,8 +335,9 @@ export function FilmStage({
           antialias: tierConfig.antialias,
           powerPreference: "high-performance",
           alpha: false,
+          preserveDrawingBuffer: debugMode,
         }}
-        camera={{ position: [0.15, 0.35, 5.2], fov: 40, near: 0.1, far: 80 }}
+        camera={{ position: [-0.08, 0.12, 6.7], fov: 36, near: 0.1, far: 80 }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.LinearToneMapping;
           gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -279,15 +360,20 @@ export function FilmStage({
           stateRef={stateRef}
           tier={tier}
           prefersReducedMotion={prefersReducedMotion}
+          navHeightPx={navHeightPx}
         />
         <DemandBridge
           onRegisterInvalidate={onRegisterInvalidate}
+          onStepFrame={onStepFrame}
+          onGetLatencyMs={onGetLatencyMs}
           isProbeActive={isProbeActive}
           onProbeComplete={onProbeComplete}
-          onFpsSample={onFpsSample}
+          onTelemetrySample={onTelemetrySample}
+          onSheetBrightnessSample={onSheetBrightnessSample}
           stateRef={stateRef}
           isInViewport={isInViewport}
           prefersReducedMotion={prefersReducedMotion}
+          debugMode={debugMode}
         />
         {renderScenes ? (
           renderScenes({ onTextSync: handleTextSync })
@@ -296,11 +382,13 @@ export function FilmStage({
             <SampleSheet
               stateRef={stateRef}
               prefersReducedMotion={prefersReducedMotion}
+              tier={tier}
             />
             <FloatingWords
               stateRef={stateRef}
               tier={tier}
               onTextSync={handleTextSync}
+              onMeasureBounds={onMeasureWordBounds}
             />
             <WeightedColumns stateRef={stateRef} />
             <VoidDust

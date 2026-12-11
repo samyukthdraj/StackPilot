@@ -13,11 +13,14 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
 import {
+  FILM_DAMP_LAMBDA,
   M1_MAX_PROGRESS,
   M1_WRAPPER_HEIGHT_SVH,
   type QualityTier,
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
+import type { FramePerfTelemetry, SheetBrightnessSample } from "./debug-hud";
+import type { MeasuredLocalBounds } from "./projection";
 import { createDefaultState, type FilmState } from "./state";
 import { createFilmTimeline } from "./timeline";
 import { FilmOverlay, type FilmOverlayElements } from "./overlay";
@@ -119,6 +122,16 @@ export function WordsMatterFilm({
     null,
   );
   const pingPongRef = useRef(false);
+  const targetProgressRef = useRef(0);
+  const smoothProgressRef = useRef(0);
+  const latencyStepRef = useRef<{
+    startMs: number;
+    fromSmooth: number;
+    toTarget: number;
+    measured: boolean;
+  } | null>(null);
+  const latestLatencyMsRef = useRef<number | null>(null);
+  const lastDebugUiSyncRef = useRef(0);
   const overlayElementsRef = useRef<FilmOverlayElements>({
     hero: null,
     ch01: null,
@@ -135,13 +148,25 @@ export function WordsMatterFilm({
   const [contextLost, setContextLost] = useState(false);
   const [stageMounted, setStageMounted] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
+  const [navHeightPx, setNavHeightPx] = useState(96);
   const [tierOverride, setTierOverride] = useState<QualityTier | null>(null);
   const [probeActive, setProbeActive] = useState(false);
   const [probeFps, setProbeFps] = useState<number | null>(null);
   const probeCompletedRef = useRef(false);
 
   const [debugProgress, setDebugProgress] = useState(0);
-  const [debugFps, setDebugFps] = useState(60);
+  const [telemetry, setTelemetry] = useState<FramePerfTelemetry>({
+    fps: 60,
+    avgFrameMs: 16.7,
+    p95FrameMs: 16.7,
+    inputToRenderLatencyMs: null,
+    renderMode: "Continuous (in-view)",
+  });
+  const [sheetBrightness, setSheetBrightness] =
+    useState<SheetBrightnessSample | null>(null);
+  const [measuredBounds, setMeasuredBounds] = useState<
+    Map<number, MeasuredLocalBounds>
+  >(() => new Map());
   const [fullUnlocked, setFullUnlocked] = useState(false);
   const [pingPong, setPingPong] = useState(false);
   const [speedSamples, setSpeedSamples] = useState<readonly SpeedSample[]>([]);
@@ -150,7 +175,7 @@ export function WordsMatterFilm({
   );
   const [cameraPosSnapshot, setCameraPosSnapshot] = useState<
     readonly [number, number, number]
-  >([0.15, 0.35, 5.2]);
+  >([-0.08, 0.12, 6.7]);
 
   const activeTier = tierOverride ?? caps.initialTier;
   const fallbackReason = prefersReducedMotion
@@ -158,6 +183,55 @@ export function WordsMatterFilm({
     : contextLost
       ? "webglcontextlost"
       : caps.blockReason;
+
+  // Read ResizeObserver --nav-h updates from PremiumNavbar
+  useEffect(() => {
+    const syncNavH = () => {
+      const ds = Number(document.documentElement.dataset.navH || "96");
+      if (!Number.isNaN(ds) && ds > 0) {
+        setNavHeightPx(ds);
+      }
+    };
+    const onHeightEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ height?: number }>).detail;
+      if (detail?.height && detail.height > 0) {
+        setNavHeightPx(detail.height);
+      }
+    };
+    syncNavH();
+    window.addEventListener("film-nav-height", onHeightEvent);
+    return () => window.removeEventListener("film-nav-height", onHeightEvent);
+  }, []);
+
+  const syncFilmNavbarLock = useCallback(
+    (p: number) => {
+      const rootEl = document.documentElement;
+      if (fallbackReason) {
+        delete rootEl.dataset.filmActive;
+        delete rootEl.dataset.filmNavLocked;
+        window.dispatchEvent(new CustomEvent("film-nav-state"));
+        return;
+      }
+      const wrapper = wrapperRef.current;
+      const pastFilmBottom = wrapper
+        ? window.scrollY > wrapper.offsetTop + wrapper.offsetHeight - window.innerHeight + 20
+        : false;
+      const lockedDark = p < 0.6 && !pastFilmBottom;
+      rootEl.dataset.filmActive = "true";
+      rootEl.dataset.filmNavLocked = lockedDark ? "true" : "false";
+      window.dispatchEvent(new CustomEvent("film-nav-state"));
+    },
+    [fallbackReason],
+  );
+
+  useEffect(() => {
+    syncFilmNavbarLock(smoothProgressRef.current);
+    return () => {
+      delete document.documentElement.dataset.filmActive;
+      delete document.documentElement.dataset.filmNavLocked;
+      window.dispatchEvent(new CustomEvent("film-nav-state"));
+    };
+  }, [syncFilmNavbarLock]);
 
   const syncDomOverlays = useCallback(
     (s: FilmState) => {
@@ -173,14 +247,20 @@ export function WordsMatterFilm({
         ch02.style.opacity = String(s.chapter02Opacity);
       }
 
+      syncFilmNavbarLock(s.progress);
+
       if (debugMode) {
-        const { curvePath } = getFilmCameraPath();
-        const pt = curvePath.getPointAt(Math.min(1, Math.max(0, s.cameraU)));
-        setDebugProgress(s.progress);
-        setCameraPosSnapshot([pt.x, pt.y, pt.z]);
+        const now = performance.now();
+        if (now - lastDebugUiSyncRef.current >= 90) {
+          lastDebugUiSyncRef.current = now;
+          const { curvePath } = getFilmCameraPath();
+          const pt = curvePath.getPointAt(Math.min(1, Math.max(0, s.cameraU)));
+          setDebugProgress(s.progress);
+          setCameraPosSnapshot([pt.x, pt.y, pt.z]);
+        }
       }
     },
-    [debugMode],
+    [debugMode, syncFilmNavbarLock],
   );
 
   const handleRegisterOverlayElements = useCallback(
@@ -194,6 +274,67 @@ export function WordsMatterFilm({
   const handleRegisterInvalidate = useCallback((fn: (() => void) | null) => {
     invalidateRef.current = fn;
   }, []);
+
+  const handleMeasureWordBounds = useCallback(
+    (id: number, bounds: MeasuredLocalBounds) => {
+      if (!debugMode) return;
+      setMeasuredBounds((prev) => {
+        const existing = prev.get(id);
+        if (
+          existing &&
+          Math.abs(existing.halfW - bounds.halfW) < 0.001 &&
+          Math.abs(existing.halfH - bounds.halfH) < 0.001
+        ) {
+          return prev;
+        }
+        const next = new Map(prev);
+        next.set(id, bounds);
+        return next;
+      });
+    },
+    [debugMode],
+  );
+
+  const handleGetLatencyMs = useCallback(() => latestLatencyMsRef.current, []);
+
+  // Single-layer frame-rate-independent smoothing in useFrame
+  const handleStepFrame = useCallback(
+    (dtSec: number, nowMs: number): boolean => {
+      if (pingPongRef.current) return false;
+
+      const target = targetProgressRef.current;
+      let smooth = smoothProgressRef.current;
+      const diff = target - smooth;
+
+      if (Math.abs(diff) > 0.0005) {
+        const alpha = 1 - Math.exp(-FILM_DAMP_LAMBDA * dtSec);
+        smooth += diff * alpha;
+        if (Math.abs(target - smooth) <= 0.0005) {
+          smooth = target;
+        }
+        smoothProgressRef.current = smooth;
+        timelineCtrlRef.current?.applyProgress(smooth);
+        syncDomOverlays(stateRef.current);
+
+        const lat = latencyStepRef.current;
+        if (lat && !lat.measured) {
+          const totalStep = Math.abs(lat.toTarget - lat.fromSmooth);
+          const covered = Math.abs(smooth - lat.fromSmooth);
+          if (totalStep > 0.0005 && covered >= 0.9 * totalStep) {
+            lat.measured = true;
+            latestLatencyMsRef.current = nowMs - lat.startMs;
+          }
+        }
+      } else if (smooth !== target) {
+        smoothProgressRef.current = target;
+        timelineCtrlRef.current?.applyProgress(target);
+        syncDomOverlays(stateRef.current);
+      }
+
+      return Math.abs(target - smoothProgressRef.current) > 0.0005;
+    },
+    [syncDomOverlays],
+  );
 
   // Mount lazy WebGL stage after first paint so SSR h1 remains LCP
   useEffect(() => {
@@ -209,7 +350,7 @@ export function WordsMatterFilm({
     return () => cancelAnimationFrame(rafId);
   }, [caps.ready, caps.initialTier, fallbackReason]);
 
-  // Pause offscreen demand work
+  // Pause offscreen rendering via IntersectionObserver
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el || fallbackReason) return;
@@ -219,6 +360,7 @@ export function WordsMatterFilm({
         const entry = entries[0];
         if (!entry) return;
         setIsInViewport(entry.isIntersecting);
+        syncFilmNavbarLock(smoothProgressRef.current);
         if (entry.isIntersecting) {
           invalidateRef.current?.();
         }
@@ -228,9 +370,9 @@ export function WordsMatterFilm({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fallbackReason]);
+  }, [fallbackReason, syncFilmNavbarLock]);
 
-  // Master timeline & ScrollTrigger
+  // Master timeline & ScrollTrigger with scrub: true (no stacked GSAP lag)
   useGSAP(
     () => {
       if (!caps.ready || fallbackReason || !wrapperRef.current) return;
@@ -243,28 +385,45 @@ export function WordsMatterFilm({
         setAssertionWarnings(ctrl.assertionWarnings);
       }
 
+      const updateTargetFromScroll = (scrollProgress: number) => {
+        if (pingPongRef.current) return;
+        const nextTarget = scrollProgress * M1_MAX_PROGRESS;
+        const prevTarget = targetProgressRef.current;
+        targetProgressRef.current = nextTarget;
+
+        if (Math.abs(nextTarget - prevTarget) > 0.0008) {
+          latencyStepRef.current = {
+            startMs: performance.now(),
+            fromSmooth: smoothProgressRef.current,
+            toTarget: nextTarget,
+            measured: false,
+          };
+        }
+
+        syncFilmNavbarLock(smoothProgressRef.current);
+        invalidateRef.current?.();
+      };
+
       const st = ScrollTrigger.create({
         trigger: wrapperRef.current,
         start: "top top",
         end: "bottom bottom",
-        scrub: 0.4,
-        onUpdate: (self) => {
-          if (pingPongRef.current) return;
-          const p = self.progress * M1_MAX_PROGRESS;
-          ctrl.applyProgress(p);
-          syncDomOverlays(stateRef.current);
-          invalidateRef.current?.();
-        },
+        scrub: true,
+        onUpdate: (self) => updateTargetFromScroll(self.progress),
         onRefresh: (self) => {
-          if (pingPongRef.current) return;
-          const p = self.progress * M1_MAX_PROGRESS;
-          ctrl.applyProgress(p);
+          const initialP = self.progress * M1_MAX_PROGRESS;
+          targetProgressRef.current = initialP;
+          smoothProgressRef.current = initialP;
+          ctrl.applyProgress(initialP);
           syncDomOverlays(stateRef.current);
           invalidateRef.current?.();
         },
       });
 
-      ctrl.applyProgress(st.progress * M1_MAX_PROGRESS);
+      const initialP = st.progress * M1_MAX_PROGRESS;
+      targetProgressRef.current = initialP;
+      smoothProgressRef.current = initialP;
+      ctrl.applyProgress(initialP);
       syncDomOverlays(stateRef.current);
 
       return () => {
@@ -275,7 +434,13 @@ export function WordsMatterFilm({
     },
     {
       scope: wrapperRef,
-      dependencies: [caps.ready, fallbackReason, debugMode, syncDomOverlays],
+      dependencies: [
+        caps.ready,
+        fallbackReason,
+        debugMode,
+        syncDomOverlays,
+        syncFilmNavbarLock,
+      ],
     },
   );
 
@@ -295,6 +460,8 @@ export function WordsMatterFilm({
       const linearT = half <= 1 ? half : 2 - half;
       const p = linearT * maxRange;
 
+      targetProgressRef.current = p;
+      smoothProgressRef.current = p;
       timelineCtrlRef.current?.applyProgress(p);
       syncDomOverlays(stateRef.current);
       invalidateRef.current?.();
@@ -310,7 +477,10 @@ export function WordsMatterFilm({
     (p: number) => {
       pingPongRef.current = false;
       setPingPong(false);
+      targetProgressRef.current = p;
+      smoothProgressRef.current = p;
       timelineCtrlRef.current?.applyProgress(p);
+      lastDebugUiSyncRef.current = 0;
       syncDomOverlays(stateRef.current);
       invalidateRef.current?.();
     },
@@ -364,16 +534,22 @@ export function WordsMatterFilm({
             prefersReducedMotion={prefersReducedMotion}
             debugMode={debugMode}
             isInViewport={isInViewport}
+            navHeightPx={navHeightPx}
             onRegisterInvalidate={handleRegisterInvalidate}
+            onStepFrame={handleStepFrame}
+            onGetLatencyMs={handleGetLatencyMs}
             isProbeActive={probeActive}
             onProbeComplete={handleProbeComplete}
-            onFpsSample={setDebugFps}
+            onTelemetrySample={setTelemetry}
+            onSheetBrightnessSample={setSheetBrightness}
+            onMeasureWordBounds={handleMeasureWordBounds}
             onContextLost={() => setContextLost(true)}
             renderScenes={renderScenes}
           />
         )}
 
         <FilmOverlay
+          debugMode={debugMode}
           onRegisterElements={handleRegisterOverlayElements}
           onGetStarted={onGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}
@@ -386,7 +562,7 @@ export function WordsMatterFilm({
             maxRange={fullUnlocked ? 1 : M1_MAX_PROGRESS}
             fullUnlocked={fullUnlocked}
             onToggleFullUnlock={() => setFullUnlocked((v) => !v)}
-            fps={debugFps}
+            telemetry={telemetry}
             probeFps={probeFps}
             tier={activeTier}
             onTierChange={(nextTier) => {
@@ -401,6 +577,9 @@ export function WordsMatterFilm({
             speedSamples={speedSamples}
             assertionWarnings={assertionWarnings}
             currentCameraPos={cameraPosSnapshot}
+            sheetBrightness={sheetBrightness}
+            navHeightPx={navHeightPx}
+            measuredBounds={measuredBounds}
           />
         )}
       </div>

@@ -46,11 +46,12 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
   );
 
   // Camera u progression derived strictly from computed waypoint u values:
-  // Global ease at start; steady cruise; ~0.02 threshold dwell centered on 0.62;
+  // Linear immediate response from p=0 (no slow start ease; >=25% S0->S1 travel in S0);
+  // steady cruise; ~0.02 threshold dwell centered on 0.62;
   // rounded corner turn into Hall; hold plateaus >= 0.05 at stations 1, 2, and 3.
   const u0 = 0;
-  const uHeroLift = waypointMap.lift.u * 0.45;
   const uLift = waypointMap.lift.u;
+  const uLiftEnd = waypointMap.liftEnd.u;
   const uScore = waypointMap.score.u;
   const uScoreEnd = waypointMap.scoreEnd.u;
   const uMatch = waypointMap.match.u;
@@ -70,9 +71,10 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     toU: number;
     ease: string;
   }> = [
-    { fromP: 0.0, toP: 0.07, fromU: u0, toU: uHeroLift, ease: "power1.in" },
-    { fromP: 0.07, toP: 0.13, fromU: uHeroLift, toU: uLift, ease: "none" },
-    { fromP: 0.13, toP: 0.27, fromU: uLift, toU: uScore, ease: "none" },
+    { fromP: 0.0, toP: 0.07, fromU: u0, toU: uLift * 0.54, ease: "none" },
+    { fromP: 0.07, toP: 0.13, fromU: uLift * 0.54, toU: uLift, ease: "none" },
+    { fromP: 0.13, toP: 0.2, fromU: uLift, toU: uLiftEnd, ease: "none" },
+    { fromP: 0.2, toP: 0.27, fromU: uLiftEnd, toU: uScore, ease: "none" },
     { fromP: 0.27, toP: 0.34, fromU: uScore, toU: uScoreEnd, ease: "none" },
     { fromP: 0.34, toP: 0.44, fromU: uScoreEnd, toU: uMatch, ease: "none" },
     { fromP: 0.44, toP: 0.55, fromU: uMatch, toU: uDoorApp, ease: "none" },

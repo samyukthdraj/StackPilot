@@ -15,6 +15,7 @@ export interface FilmOverlayElements {
 }
 
 interface FilmOverlayProps {
+  debugMode: boolean;
   onRegisterElements: (elements: FilmOverlayElements) => void;
   onGetStarted: () => void;
   onSeeHowItWorks: () => void;
@@ -22,6 +23,7 @@ interface FilmOverlayProps {
 }
 
 export function FilmOverlay({
+  debugMode,
   onRegisterElements,
   onGetStarted,
   onSeeHowItWorks,
@@ -72,6 +74,36 @@ export function FilmOverlay({
 
   return (
     <div ref={overlayRootRef} className="film-overlay-root">
+      {debugMode && (
+        <div className="film-safe-guides" aria-hidden="true">
+          <div className="film-safe-line-v is-left-42">
+            <span className="film-safe-label" style={{ top: 8, left: 4 }}>
+              42% Text/Scene Split
+            </span>
+          </div>
+          <div className="film-safe-line-v is-hero-52">
+            <span className="film-safe-label" style={{ top: 28, left: 4 }}>
+              52% Hero Sheet Min-Left
+            </span>
+          </div>
+          <div className="film-safe-line-v is-com-68">
+            <span className="film-safe-label" style={{ top: 48, left: 4 }}>
+              68% CoM
+            </span>
+          </div>
+          <div className="film-safe-line-h is-nav-clearance">
+            <span className="film-safe-label" style={{ right: 8, top: 4 }}>
+              --nav-h + clearance
+            </span>
+          </div>
+          <div className="film-safe-line-h is-mobile-60">
+            <span className="film-safe-label" style={{ right: 8, top: 4 }}>
+              60% Mobile Subject Max-Bottom
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* S0: Accessible Hero Copy & Primary Actions (LCP = h1) */}
       <div ref={heroElRef} className="film-overlay-hero">
         <div className="film-hero-copy-col">

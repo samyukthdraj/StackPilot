@@ -3,6 +3,7 @@ import * as THREE from "three";
 export type WaypointName =
   | "hero"
   | "lift"
+  | "liftEnd"
   | "score"
   | "scoreEnd"
   | "match"
@@ -123,10 +124,11 @@ let cachedFilmPath: FilmCameraPath | null = null;
 export function getFilmCameraPath(): FilmCameraPath {
   if (cachedFilmPath) return cachedFilmPath;
 
-  const pHero = new THREE.Vector3(0.15, 0.35, 5.2);
-  const pLift = new THREE.Vector3(1.45, 0.72, 5.45);
-  const pScore = new THREE.Vector3(4.4, 0.58, 6.1);
-  const pScoreEnd = new THREE.Vector3(5.65, 0.62, 5.05);
+  const pHero = new THREE.Vector3(-0.08, 0.12, 6.7);
+  const pLift = new THREE.Vector3(0.14, 0.19, 6.78);
+  const pLiftEnd = new THREE.Vector3(0.32, 0.25, 6.85);
+  const pScore = new THREE.Vector3(4.35, 0.25, 6.4);
+  const pScoreEnd = new THREE.Vector3(5.35, 0.28, 6.1);
   const pMatch = new THREE.Vector3(9.6, 0.72, 1.4);
   const pDoorApproach = new THREE.Vector3(12.0, 0.05, -6.2);
   const pDwellStart = new THREE.Vector3(12.0, 0.0, -9.2);
@@ -158,6 +160,7 @@ export function getFilmCameraPath(): FilmCameraPath {
     [
       pHero,
       pLift,
+      pLiftEnd,
       pScore,
       pScoreEnd,
       pMatch,
@@ -210,25 +213,31 @@ export function getFilmCameraPath(): FilmCameraPath {
       name: "hero",
       progress: 0.0,
       u: 0,
-      lookAt: new THREE.Vector3(0.55, 0.0, 0.0),
+      lookAt: new THREE.Vector3(0.0, -0.05, 0.0),
     },
     {
       name: "lift",
       progress: 0.13,
       u: toGlobalUVoid(pLift),
-      lookAt: new THREE.Vector3(1.1, -0.05, -0.1),
+      lookAt: new THREE.Vector3(0.02, -0.02, 0.0),
+    },
+    {
+      name: "liftEnd",
+      progress: 0.2,
+      u: toGlobalUVoid(pLiftEnd),
+      lookAt: new THREE.Vector3(0.05, 0.0, 0.0),
     },
     {
       name: "score",
       progress: 0.27,
       u: toGlobalUVoid(pScore),
-      lookAt: new THREE.Vector3(4.95, 0.12, -1.2),
+      lookAt: new THREE.Vector3(4.95, 0.05, -1.2),
     },
     {
       name: "scoreEnd",
       progress: 0.34,
       u: toGlobalUVoid(pScoreEnd),
-      lookAt: new THREE.Vector3(5.65, 0.1, -2.0),
+      lookAt: new THREE.Vector3(5.05, 0.05, -1.25),
     },
     {
       name: "match",
