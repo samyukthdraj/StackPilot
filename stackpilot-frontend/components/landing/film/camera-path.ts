@@ -124,12 +124,12 @@ export function getFilmCameraPath(): FilmCameraPath {
   if (cachedFilmPath) return cachedFilmPath;
 
   const pHero = new THREE.Vector3(0.15, 0.35, 5.2);
-  const pLift = new THREE.Vector3(0.9, 0.68, 5.55);
+  const pLift = new THREE.Vector3(1.45, 0.72, 5.45);
   const pScore = new THREE.Vector3(4.4, 0.58, 6.1);
   const pScoreEnd = new THREE.Vector3(5.65, 0.62, 5.05);
   const pMatch = new THREE.Vector3(9.6, 0.72, 1.4);
   const pDoorApproach = new THREE.Vector3(12.0, 0.05, -6.2);
-  const pDwellStart = new THREE.Vector3(12.0, 0.0, -8.35);
+  const pDwellStart = new THREE.Vector3(12.0, 0.0, -9.2);
   const pThreshold = new THREE.Vector3(12.0, 0.0, DOOR_THRESHOLD_Z);
   const pCornerStart = new THREE.Vector3(12.0, 0.0, -9.9);
   const pCornerEnd = new THREE.Vector3(
@@ -257,8 +257,8 @@ export function getFilmCameraPath(): FilmCameraPath {
     {
       name: "dwellEnd",
       progress: 0.635,
-      u: (lenVoid + 0.18 * lenArc) / totalLength,
-      lookAt: new THREE.Vector3(12.8, 0.0, HALL_WALL_Z),
+      u: lenVoid / totalLength,
+      lookAt: new THREE.Vector3(12.4, 0.0, HALL_WALL_Z),
     },
     {
       name: "hallEntry",
