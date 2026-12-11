@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 150" width="600" height="150">
   <defs>
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Calistoga&amp;display=swap');
-      .logo-text { 
-        font-family: 'Calistoga', serif; 
-        font-size: 85px; 
-        fill: #ffffff; 
+      .logo-text {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 85px;
+        font-weight: 700;
+        fill: #ffffff;
         letter-spacing: -1px;
       }
     </style>

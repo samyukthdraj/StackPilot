@@ -20,9 +20,9 @@ export function Logo({
   };
 
   const variants = {
-    default: "/images/logo.svg",
-    white: "/images/logo-white.svg",
-    icon: "/images/icon.svg",
+    default: "/images/stackpilot_logo.svg",
+    white: "/images/stackpilot-logo-white.svg",
+    icon: "/images/favicon.svg",
   };
 
   const height = sizes[size];

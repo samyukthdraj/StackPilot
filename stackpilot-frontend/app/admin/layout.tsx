@@ -71,7 +71,7 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background text-foreground">
       {/* Admin Header */}
       <div className="bg-navy text-white sticky top-0 z-50">
         <div className="container mx-auto px-4">
@@ -79,7 +79,7 @@ export default function AdminLayout({
             <div className="flex items-center gap-8">
               <Link href="/admin" className="flex items-center gap-2">
                 <Image
-                  src="/images/logo-white.svg"
+                  src="/images/stackpilot-logo-white.svg"
                   alt="StackPilot"
                   width={96}
                   height={32}
@@ -129,7 +129,7 @@ export default function AdminLayout({
       </div>
 
       {/* Mobile Navigation */}
-      <div className="md:hidden bg-white border-b overflow-x-auto">
+      <div className="md:hidden bg-card border-b border-border overflow-x-auto">
         <div className="flex px-4 py-2 gap-2">
           {adminNavItems.map((item) => (
             <Link
@@ -139,7 +139,7 @@ export default function AdminLayout({
                 "flex items-center gap-2 px-3 py-2 rounded-lg whitespace-nowrap transition-colors",
                 pathname === item.href
                   ? "bg-orange-500 text-white"
-                  : "hover:bg-gray-100",
+                  : "hover:bg-muted",
               )}
             >
               <LordiconWrapper

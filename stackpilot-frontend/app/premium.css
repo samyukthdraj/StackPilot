@@ -1,12 +1,11 @@
 /* Premium Landing Page Styles */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700;900&display=swap");
 
 :root {
   --color-dark: #0d0d0d;
   --color-light: #f5f0e8;
   --color-accent: #f5c842;
-  --font-body: "Inter", sans-serif;
-  --font-display: "Playfair Display", serif;
+  --font-body: var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
 }
 
 .premium-page {

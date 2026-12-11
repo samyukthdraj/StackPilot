@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Calistoga, JetBrains_Mono } from "next/font/google";
+import { Playfair_Display, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./premium.css";
 import "./premium-theme.css";
@@ -17,10 +17,10 @@ const inter = Inter({
   display: "swap",
 });
 
-const calSans = Calistoga({
-  weight: "400",
+const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
-  variable: "--font-cal-sans",
+  weight: ["700", "900"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     siteName: "StackPilot",
     images: [
       {
-        url: "/images/og-image.png",
+        url: "/opengraph-image",
         width: 1200,
         height: 630,
         alt: "StackPilot - AI Career Intelligence",
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "StackPilot - Career Intelligence for Modern Developers",
     description: "AI-powered resume optimization and job matching for developers.",
-    images: ["/images/og-image.png"],
+    images: ["/opengraph-image"],
     creator: "@samyukthdraj",
   },
   robots: {
@@ -102,7 +102,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${playfairDisplay.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -111,9 +115,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${inter.variable} ${calSans.variable} ${jetbrainsMono.variable} font-sans premium-theme`}
-      >
+      <body className="font-sans premium-theme">
         <MotionProvider>
           <a href="#main" className="skip-to-content">
             Skip to content

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "StackPilot Blog - AI Career Intelligence Insights",
     description: "Expert guides and insights for modern software engineers navigating the AI-driven job market.",
-    images: ["/images/og-image.png"],
+    images: ["/opengraph-image"],
   },
 };
 

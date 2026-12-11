@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       openGraph: {
         title: `${job.title} | ${job.company}`,
         description: `Exciting job opportunity for a ${job.title}. Check your match score on StackPilot.`,
-        images: ["/images/og-image.png"],
+        images: ["/opengraph-image"],
       },
     };
   } catch {
