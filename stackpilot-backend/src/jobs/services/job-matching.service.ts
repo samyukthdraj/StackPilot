@@ -52,17 +52,17 @@ export class JobMatchingService {
       const resumeSkills = resume.structuredData?.skills || [];
       const jobSkills = job.requiredSkills || [];
 
-      // Calculate skill match (60% of total)
+      // Calculate skill match (30% of total)
       const { skillMatch, matchedSkills, missingSkills } =
         this.calculateSkillMatch(resumeSkills, jobSkills);
 
-      // Calculate keyword score from description (25% of total)
+      // Calculate keyword score from description (15% of total)
       const keywordScore = this.calculateKeywordScore(
         resume.rawText,
         job.description || '',
       );
 
-      // Calculate experience relevance (10% of total)
+      // Calculate experience relevance (50% of total)
       const experienceScore = this.calculateExperienceScore(
         resume.structuredData?.experience || [],
         job.title,

@@ -14,6 +14,7 @@ import { UsersModule } from './users/users.module';
 import { EmailModule } from './email/email.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { AIModule } from './common/ai/ai.module';
+import { PublicModule } from './public/public.module';
 import { HealthController } from './common/health/health.controller';
 
 import { User } from './users/user.entity';
@@ -70,6 +71,7 @@ import { AdzunaQuota } from './usage/entities/adzuna-quota.entity';
     EmailModule,
     MarketplaceModule,
     AIModule,
+    PublicModule,
   ],
   controllers: [HealthController],
   providers: [],
