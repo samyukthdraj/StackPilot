@@ -5,15 +5,20 @@ import {
   COLUMN_BLOCK_HEIGHT,
   COLUMN_BLOCK_WIDTH,
   COLUMN_SPACING,
+  DOOR_HINGE_X,
+  DOOR_WIDTH,
   HALL_CAMERA_Z,
   HALL_SPECIMEN_WIDTH,
+  HALL_STATION_PITCH,
   HALL_WALL_Z,
+  JOB_DOOR_Z,
   KEYWORD_SPECS,
   SHEET_BASE_ROTATION,
   SHEET_CENTER,
   SHEET_HEADER_MAX_V,
   SHEET_HEIGHT,
   SHEET_WIDTH,
+  STATION_ANCHOR_X,
   WORD_BASE_FONT_SIZE,
   getWordTierScale,
   type KeywordSpec,
@@ -86,23 +91,21 @@ export function applyCameraProjectionOffset(
     // Hall projection: portrait targets ~70% specimen width fill; desktop targets 8-12% next specimen edge peek
     const dHall = Math.max(2.5, Math.abs(HALL_CAMERA_Z - HALL_WALL_Z));
     if (isPortrait) {
+      const portraitHallDist = dHall + 0.65;
       const targetVisW = HALL_SPECIMEN_WIDTH / 0.7;
-      const fovRad = 2 * Math.atan(targetVisW / (2 * aspect * dHall));
-      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 48, 78);
-      cam.position.copy(pos);
+      const fovRad = 2 * Math.atan(targetVisW / (2 * aspect * portraitHallDist));
+      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 48, 86);
+      cam.position.set(pos.x, pos.y, pos.z + 0.65);
       cam.lookAt(look);
       cam.setViewOffset(safeW, safeH, 0, safeH * 0.1, safeW, safeH);
     } else {
-      const targetVisW = THREE.MathUtils.lerp(
-        6.08,
-        6.24,
-        THREE.MathUtils.clamp((aspect - 1.55) / 0.3, 0, 1),
-      );
+      // Shift view -0.10 left so active specimen spans ~[42%..78%] and next edge peeks ~10% on right
+      const targetVisW = 8.08;
       const fovRad = 2 * Math.atan(targetVisW / (2 * aspect * dHall));
-      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 34, 46);
+      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 34, 56);
       cam.position.copy(pos);
       cam.lookAt(look);
-      cam.setViewOffset(safeW, safeH, -0.06 * safeW, 0, safeW, safeH);
+      cam.setViewOffset(safeW, safeH, -0.1 * safeW, 0, safeW, safeH);
     }
     cam.aspect = aspect;
     cam.updateMatrixWorld();
@@ -787,6 +790,70 @@ export function runProjectedDiagnostics(
     }
   }
 
+  // Populate Stage 2 Hall framing metrics across all 3 viewports
+  const hallStations: Array<[string, number, number]> = [
+    ["Station 1", 0.74, STATION_ANCHOR_X.station1],
+    ["Station 2", 0.85, STATION_ANCHOR_X.station2],
+    ["Station 3", 0.94, STATION_ANCHOR_X.station3],
+  ];
+
+  for (const vp of QA_VIEWPORTS) {
+    for (const [label, stP, anchorX] of hallStations) {
+      evalCameraAtProgress(stP, pos, look);
+      const cam = new THREE.PerspectiveCamera(
+        DESKTOP_FOV,
+        vp.width / vp.height,
+        0.1,
+        80,
+      );
+      applyCameraProjectionOffset(
+        cam,
+        vp.width,
+        vp.height,
+        vp.navHeight,
+        pos,
+        look,
+        stP,
+      );
+      const spLeft = projectWorldPoint(
+        new THREE.Vector3(anchorX - HALL_SPECIMEN_WIDTH * 0.5, 0, HALL_WALL_Z),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      const spRight = projectWorldPoint(
+        new THREE.Vector3(anchorX + HALL_SPECIMEN_WIDTH * 0.5, 0, HALL_WALL_Z),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      const activeFillPct = ((spRight.x - spLeft.x) / vp.width) * 100;
+
+      let nextEdgePeekPct: number | null = null;
+      if (label !== "Station 3") {
+        const nextNearEdge = projectWorldPoint(
+          new THREE.Vector3(
+            anchorX + HALL_STATION_PITCH - HALL_SPECIMEN_WIDTH * 0.5,
+            0,
+            HALL_WALL_Z,
+          ),
+          cam,
+          vp.width,
+          vp.height,
+        );
+        nextEdgePeekPct = ((vp.width - nextNearEdge.x) / vp.width) * 100;
+      }
+
+      hallFramingRows.push({
+        viewport: vp.label,
+        station: label,
+        anchorX,
+        activeFillPct,
+        nextEdgePeekPct,
+      });
+    }
+  }
+
   return {
     safeZoneRows,
     overlapRows,
@@ -795,5 +862,54 @@ export function runProjectedDiagnostics(
     totalWordOverlaps: overlapRows.reduce((s, r) => s + r.overlapCount, 0),
     totalOccludedWords: overlapRows.reduce((s, r) => s + r.occludedCount, 0),
     totalHeaderOverlaps: overlapRows.reduce((s, r) => s + r.headerOverlapCount, 0),
+  };
+}
+
+export interface DoorClearanceReport {
+  minCameraToLeafDistance: number;
+  passed: boolean;
+  worstProgress: number;
+}
+
+/**
+ * Verifies open door leaf (+1.75 rad into -Z Hall) stays >= 1.2 world units
+ * clear of every camera position once crossing starts (p >= 0.54).
+ */
+export function evaluateDoorLeafClearance(
+  evalCameraWithDoorAtProgress: (p: number) => {
+    pos: THREE.Vector3;
+    doorAngle: number;
+  },
+): DoorClearanceReport {
+  let minDist = Infinity;
+  let worstP = 0.54;
+
+  for (let p = 0.54; p <= 1.0001; p += 0.005) {
+    const { pos, doorAngle } = evalCameraWithDoorAtProgress(Math.min(1, p));
+    const ax = DOOR_HINGE_X;
+    const az = JOB_DOOR_Z;
+    const bx = DOOR_HINGE_X + DOOR_WIDTH * Math.cos(doorAngle);
+    const bz = JOB_DOOR_Z - DOOR_WIDTH * Math.sin(doorAngle);
+    const abx = bx - ax;
+    const abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+
+    const apx = pos.x - ax;
+    const apz = pos.z - az;
+    const t = lenSq > 1e-6 ? THREE.MathUtils.clamp((apx * abx + apz * abz) / lenSq, 0, 1) : 0;
+    const cx = ax + t * abx;
+    const cz = az + t * abz;
+    const dist = Math.hypot(pos.x - cx, pos.z - cz);
+
+    if (dist < minDist) {
+      minDist = dist;
+      worstP = p;
+    }
+  }
+
+  return {
+    minCameraToLeafDistance: minDist,
+    passed: minDist >= 1.2,
+    worstProgress: worstP,
   };
 }

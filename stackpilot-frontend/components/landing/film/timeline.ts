@@ -299,7 +299,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { exposure: 1 },
     {
       exposure: 2.0,
-      duration: 0.07,
+      duration: 0.076,
       ease: "power1.in",
       immediateRender: false,
     },
@@ -310,18 +310,18 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { exposure: 2.0 },
     {
       exposure: 1.0,
-      duration: 0.045,
+      duration: 0.042,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.612,
+    0.616,
   );
   tl.fromTo(
     state,
     { bgWarmth: 0 },
     {
       bgWarmth: 0.5,
-      duration: 0.07,
+      duration: 0.076,
       ease: "power1.in",
       immediateRender: false,
     },
@@ -332,11 +332,11 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { bgWarmth: 0.5 },
     {
       bgWarmth: 1.0,
-      duration: 0.045,
+      duration: 0.042,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.612,
+    0.616,
   );
 
   // Chapter overlays verified 1.0 at F4 checkpoints (0.00, 0.05, 0.13, 0.27, 0.43, 0.75, 0.85, 0.94)

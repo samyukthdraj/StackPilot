@@ -10,8 +10,16 @@ import { ExposureRig } from "./exposure";
 import { SampleSheet } from "./sheet";
 import { FloatingWords } from "./words";
 import { WeightedColumns } from "./columns";
+import { JobWall } from "./job-wall";
+import { DoorPortal } from "./door";
+import { CreamHall } from "./hall";
 import { VoidDust } from "./dust";
-import type { FramePerfTelemetry, SheetBrightnessSample } from "./debug-hud";
+import type {
+  FramePerfTelemetry,
+  HallSurfaceSample,
+  NavContrastSample,
+  SheetBrightnessSample,
+} from "./debug-hud";
 import type { MeasuredLocalBounds } from "./projection";
 import type { FilmState } from "./state";
 
@@ -85,13 +93,24 @@ interface DemandBridgeProps {
   onProbeComplete: (measuredFps: number) => void;
   onTelemetrySample: (telemetry: FramePerfTelemetry) => void;
   onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
+  onHallSurfaceSample?: (sample: HallSurfaceSample) => void;
+  onNavContrastSample?: (sample: NavContrastSample) => void;
   stateRef: React.RefObject<FilmState>;
   isInViewport: boolean;
   prefersReducedMotion: boolean;
   debugMode: boolean;
+  navHeightPx: number;
 }
 
 const FRAME_BUFFER_LEN = 60;
+
+function srgbToRelativeLum(r: number, g: number, b: number): number {
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
 
 function DemandBridge({
   onRegisterInvalidate,
@@ -101,10 +120,13 @@ function DemandBridge({
   onProbeComplete,
   onTelemetrySample,
   onSheetBrightnessSample,
+  onHallSurfaceSample,
+  onNavContrastSample,
   stateRef,
   isInViewport,
   prefersReducedMotion,
   debugMode,
+  navHeightPx,
 }: DemandBridgeProps) {
   const invalidate = useThree((s) => s.invalidate);
   const probeStartRef = useRef<number | null>(null);
@@ -203,48 +225,95 @@ function DemandBridge({
       });
     }
 
-    // In debug mode, sample brightest sheet paper area in framebuffer when in S0
-    if (
-      debugMode &&
-      onSheetBrightnessSample &&
-      stateRef.current.progress <= 0.1 &&
-      now - lastBrightnessSampleRef.current >= 550
-    ) {
+    // In debug mode, sample sheet brightness (S0), Hall RGB (S5), and top navbar strip luminance/contrast
+    if (debugMode && now - lastBrightnessSampleRef.current >= 550) {
       lastBrightnessSampleRef.current = now;
       const glCtx = rootState.gl.getContext();
       const dbW = glCtx.drawingBufferWidth;
       const dbH = glCtx.drawingBufferHeight;
       if (dbW > 0 && dbH > 0) {
-        let bestLum = -1;
-        let bestR = 0;
-        let bestG = 0;
-        let bestB = 0;
-        const startX = Math.floor(dbW * 0.5);
-        const endX = Math.floor(dbW * 0.86);
-        const startY = Math.floor(dbH * 0.16);
-        const endY = Math.floor(dbH * 0.84);
-        const stepX = Math.max(1, Math.floor((endX - startX) / 10));
-        const stepY = Math.max(1, Math.floor((endY - startY) / 10));
         const px = pixelBufRef.current;
 
-        for (let y = startY; y <= endY; y += stepY) {
-          for (let x = startX; x <= endX; x += stepX) {
-            glCtx.readPixels(x, y, 1, 1, glCtx.RGBA, glCtx.UNSIGNED_BYTE, px);
-            const lum = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
-            if (lum > bestLum) {
-              bestLum = lum;
-              bestR = px[0];
-              bestG = px[1];
-              bestB = px[2];
+        if (onSheetBrightnessSample && stateRef.current.progress <= 0.1) {
+          let bestLum = -1;
+          let bestR = 0;
+          let bestG = 0;
+          let bestB = 0;
+          const startX = Math.floor(dbW * 0.5);
+          const endX = Math.floor(dbW * 0.86);
+          const startY = Math.floor(dbH * 0.16);
+          const endY = Math.floor(dbH * 0.84);
+          const stepX = Math.max(1, Math.floor((endX - startX) / 10));
+          const stepY = Math.max(1, Math.floor((endY - startY) / 10));
+
+          for (let y = startY; y <= endY; y += stepY) {
+            for (let x = startX; x <= endX; x += stepX) {
+              glCtx.readPixels(x, y, 1, 1, glCtx.RGBA, glCtx.UNSIGNED_BYTE, px);
+              const lum = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+              if (lum > bestLum) {
+                bestLum = lum;
+                bestR = px[0];
+                bestG = px[1];
+                bestB = px[2];
+              }
             }
           }
+          onSheetBrightnessSample({
+            r: bestR,
+            g: bestG,
+            b: bestB,
+            luminanceRatioPct: (bestLum / CREAM_LUMINANCE) * 100,
+          });
         }
-        onSheetBrightnessSample({
-          r: bestR,
-          g: bestG,
-          b: bestB,
-          luminanceRatioPct: (bestLum / CREAM_LUMINANCE) * 100,
-        });
+
+        if (onHallSurfaceSample && stateRef.current.progress >= 0.67) {
+          glCtx.readPixels(
+            Math.floor(dbW * 0.72),
+            Math.floor(dbH * 0.42),
+            1,
+            1,
+            glCtx.RGBA,
+            glCtx.UNSIGNED_BYTE,
+            px,
+          );
+          const maxDiff = Math.max(
+            Math.abs(px[0] - 245),
+            Math.abs(px[1] - 240),
+            Math.abs(px[2] - 232),
+          );
+          onHallSurfaceSample({ r: px[0], g: px[1], b: px[2], maxDiff });
+        }
+
+        if (onNavContrastSample) {
+          const stripH = Math.max(
+            12,
+            Math.floor((navHeightPx / Math.max(1, rootState.size.height)) * dbH),
+          );
+          const yTop = dbH - Math.floor(stripH * 0.5);
+          let sumRelLum = 0;
+          let count = 0;
+          for (let i = 1; i <= 8; i++) {
+            const x = Math.floor((i / 9) * dbW);
+            glCtx.readPixels(x, yTop, 1, 1, glCtx.RGBA, glCtx.UNSIGNED_BYTE, px);
+            sumRelLum += srgbToRelativeLum(px[0], px[1], px[2]);
+            count += 1;
+          }
+          const avgRelLum = sumRelLum / Math.max(1, count);
+          const isCream = stateRef.current.navTheme === "light";
+          // Dark mode has 0.72 black top scrim -> effective bg lum blended toward dark
+          const effectiveBgLum = isCream
+            ? 0.95 * 0.88 + 0.05 * avgRelLum
+            : 0.28 * avgRelLum + 0.72 * 0.006;
+          const textLum = isCream ? 0.006 : 0.88;
+          const ratio =
+            (Math.max(textLum, effectiveBgLum) + 0.05) /
+            (Math.min(textLum, effectiveBgLum) + 0.05);
+          onNavContrastSample({
+            avgCanvasLuminance: avgRelLum,
+            contrastRatio: ratio,
+            theme: stateRef.current.navTheme,
+          });
+        }
       }
     }
 
@@ -274,6 +343,8 @@ export interface FilmStageProps {
   onProbeComplete: (fps: number) => void;
   onTelemetrySample: (telemetry: FramePerfTelemetry) => void;
   onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
+  onHallSurfaceSample?: (sample: HallSurfaceSample) => void;
+  onNavContrastSample?: (sample: NavContrastSample) => void;
   onMeasureWordBounds?: (id: number, bounds: MeasuredLocalBounds) => void;
   onContextLost: () => void;
   renderScenes?: (args: SceneRenderArgs) => React.ReactNode;
@@ -293,6 +364,8 @@ export function FilmStage({
   onProbeComplete,
   onTelemetrySample,
   onSheetBrightnessSample,
+  onHallSurfaceSample,
+  onNavContrastSample,
   onMeasureWordBounds,
   onContextLost,
   renderScenes,
@@ -370,10 +443,13 @@ export function FilmStage({
           onProbeComplete={onProbeComplete}
           onTelemetrySample={onTelemetrySample}
           onSheetBrightnessSample={onSheetBrightnessSample}
+          onHallSurfaceSample={onHallSurfaceSample}
+          onNavContrastSample={onNavContrastSample}
           stateRef={stateRef}
           isInViewport={isInViewport}
           prefersReducedMotion={prefersReducedMotion}
           debugMode={debugMode}
+          navHeightPx={navHeightPx}
         />
         {renderScenes ? (
           renderScenes({ onTextSync: handleTextSync })
@@ -391,6 +467,9 @@ export function FilmStage({
               onMeasureBounds={onMeasureWordBounds}
             />
             <WeightedColumns stateRef={stateRef} />
+            <JobWall stateRef={stateRef} tier={tier} />
+            <DoorPortal stateRef={stateRef} tier={tier} />
+            <CreamHall stateRef={stateRef} onTextSync={handleTextSync} />
             <VoidDust
               stateRef={stateRef}
               tier={tier}

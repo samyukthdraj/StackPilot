@@ -18,6 +18,9 @@ interface ExposureRigProps {
 export function ExposureRig({ stateRef }: ExposureRigProps) {
   const fogRef = useRef<THREE.FogExp2>(null);
   const bgRef = useRef<THREE.Color>(null);
+  const ambientRef = useRef<THREE.AmbientLight>(null);
+  const keyLightRef = useRef<THREE.DirectionalLight>(null);
+  const rimLightRef = useRef<THREE.DirectionalLight>(null);
 
   useFrame((rootState) => {
     const state = stateRef.current;
@@ -41,19 +44,27 @@ export function ExposureRig({ stateRef }: ExposureRigProps) {
         Math.min(1, warmth * 1.4),
       );
     }
+
+    // Fade lights out as Hall enters so Hall surfaces remain strictly unlit #f5f0e8
+    const voidLightMult = 1 - Math.min(1, warmth * 1.4);
+    if (ambientRef.current) ambientRef.current.intensity = 0.45 * voidLightMult;
+    if (keyLightRef.current) keyLightRef.current.intensity = 1.15 * voidLightMult;
+    if (rimLightRef.current) rimLightRef.current.intensity = 0.45 * voidLightMult;
   });
 
   return (
     <>
       <color ref={bgRef} attach="background" args={[PALETTE.void]} />
       <fogExp2 ref={fogRef} attach="fog" args={[PALETTE.void, 0.018]} />
-      <ambientLight intensity={0.45} color={PALETTE.cream} />
+      <ambientLight ref={ambientRef} intensity={0.45} color={PALETTE.cream} />
       <directionalLight
+        ref={keyLightRef}
         position={[3.2, 4.5, 5.2]}
         intensity={1.15}
         color={PALETTE.cream}
       />
       <directionalLight
+        ref={rimLightRef}
         position={[-2.5, -1.0, -2.5]}
         intensity={0.45}
         color={PALETTE.gold}

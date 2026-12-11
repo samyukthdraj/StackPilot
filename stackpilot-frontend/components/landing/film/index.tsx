@@ -14,13 +14,18 @@ import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
 import {
   FILM_DAMP_LAMBDA,
+  FULL_FILM_WRAPPER_SVH,
   M1_MAX_PROGRESS,
-  M1_WRAPPER_HEIGHT_SVH,
   NAV_FLIP_PROGRESS,
   type QualityTier,
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
-import type { FramePerfTelemetry, SheetBrightnessSample } from "./debug-hud";
+import type {
+  FramePerfTelemetry,
+  HallSurfaceSample,
+  NavContrastSample,
+  SheetBrightnessSample,
+} from "./debug-hud";
 import type { MeasuredLocalBounds } from "./projection";
 import { createDefaultState, type FilmState } from "./state";
 import { createFilmTimeline } from "./timeline";
@@ -170,10 +175,14 @@ export function WordsMatterFilm({
   });
   const [sheetBrightness, setSheetBrightness] =
     useState<SheetBrightnessSample | null>(null);
+  const [hallSurfaceSample, setHallSurfaceSample] =
+    useState<HallSurfaceSample | null>(null);
+  const [navContrastSample, setNavContrastSample] =
+    useState<NavContrastSample | null>(null);
   const [measuredBounds, setMeasuredBounds] = useState<
     Map<number, MeasuredLocalBounds>
   >(() => new Map());
-  const [fullUnlocked, setFullUnlocked] = useState(false);
+  const [fullUnlocked, setFullUnlocked] = useState(true);
   const [pingPong, setPingPong] = useState(false);
   const [speedSamples, setSpeedSamples] = useState<readonly SpeedSample[]>([]);
   const [assertionWarnings, setAssertionWarnings] = useState<readonly string[]>(
@@ -232,6 +241,7 @@ export function WordsMatterFilm({
           ? "cream"
           : "dark";
       rootEl.dataset.filmActive = "true";
+      rootEl.dataset.filmFull = "true";
       rootEl.dataset.filmProgress = p.toFixed(4);
       if (forcedTheme) {
         rootEl.dataset.filmNavForced = forcedTheme;
@@ -249,6 +259,7 @@ export function WordsMatterFilm({
     syncFilmNavbarLock(smoothProgressRef.current);
     return () => {
       delete document.documentElement.dataset.filmActive;
+      delete document.documentElement.dataset.filmFull;
       delete document.documentElement.dataset.filmNavForced;
       delete document.documentElement.dataset.filmProgress;
       window.dispatchEvent(
@@ -414,9 +425,10 @@ export function WordsMatterFilm({
         setAssertionWarnings(ctrl.assertionWarnings);
       }
 
+      const maxRange = fullUnlocked ? 1 : M1_MAX_PROGRESS;
       const updateTargetFromScroll = (scrollProgress: number) => {
         if (pingPongRef.current) return;
-        const nextTarget = scrollProgress * M1_MAX_PROGRESS;
+        const nextTarget = scrollProgress * maxRange;
         const prevTarget = targetProgressRef.current;
         targetProgressRef.current = nextTarget;
 
@@ -440,7 +452,7 @@ export function WordsMatterFilm({
         scrub: true,
         onUpdate: (self) => updateTargetFromScroll(self.progress),
         onRefresh: (self) => {
-          const initialP = self.progress * M1_MAX_PROGRESS;
+          const initialP = self.progress * maxRange;
           targetProgressRef.current = initialP;
           smoothProgressRef.current = initialP;
           ctrl.applyProgress(initialP);
@@ -449,7 +461,7 @@ export function WordsMatterFilm({
         },
       });
 
-      const initialP = st.progress * M1_MAX_PROGRESS;
+      const initialP = st.progress * maxRange;
       targetProgressRef.current = initialP;
       smoothProgressRef.current = initialP;
       ctrl.applyProgress(initialP);
@@ -467,6 +479,7 @@ export function WordsMatterFilm({
         caps.ready,
         fallbackReason,
         debugMode,
+        fullUnlocked,
         syncDomOverlays,
         syncFilmNavbarLock,
       ],
@@ -529,9 +542,20 @@ export function WordsMatterFilm({
     const el = wrapperRef.current;
     if (!el) return;
     const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
-    const targetY = el.offsetTop + maxScroll * 0.42;
-    scrollTo(targetY, { duration: 1.6 });
+    const targetY = el.offsetTop + maxScroll * 0.105;
+    scrollTo(targetY, { duration: 1.5 });
   }, [scrollTo]);
+
+  const handleJumpToStation1 = useCallback(() => {
+    const el = wrapperRef.current;
+    if (!el) {
+      onSkipToFeatures();
+      return;
+    }
+    const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
+    const targetY = el.offsetTop + maxScroll * 0.74;
+    scrollTo(targetY, { duration: 1.8 });
+  }, [onSkipToFeatures, scrollTo]);
 
   if (fallbackReason) {
     return (
@@ -551,7 +575,7 @@ export function WordsMatterFilm({
       data-cursor-theme="dark"
       style={
         {
-          "--film-wrapper-height": `${M1_WRAPPER_HEIGHT_SVH}svh`,
+          "--film-wrapper-height": `${FULL_FILM_WRAPPER_SVH}svh`,
         } as CSSProperties
       }
     >
@@ -571,6 +595,8 @@ export function WordsMatterFilm({
             onProbeComplete={handleProbeComplete}
             onTelemetrySample={setTelemetry}
             onSheetBrightnessSample={setSheetBrightness}
+            onHallSurfaceSample={setHallSurfaceSample}
+            onNavContrastSample={setNavContrastSample}
             onMeasureWordBounds={handleMeasureWordBounds}
             onContextLost={() => setContextLost(true)}
             renderScenes={renderScenes}
@@ -582,7 +608,7 @@ export function WordsMatterFilm({
           onRegisterElements={handleRegisterOverlayElements}
           onGetStarted={onGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}
-          onSkipToFeatures={onSkipToFeatures}
+          onSkipToFeatures={handleJumpToStation1}
         />
 
         {debugMode && (
@@ -607,6 +633,8 @@ export function WordsMatterFilm({
             assertionWarnings={assertionWarnings}
             currentCameraPos={cameraPosSnapshot}
             sheetBrightness={sheetBrightness}
+            hallSurfaceSample={hallSurfaceSample}
+            navContrastSample={navContrastSample}
             navHeightPx={navHeightPx}
             measuredBounds={measuredBounds}
           />

@@ -1,20 +1,35 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import * as THREE from "three";
 import { M1_MAX_PROGRESS, type QualityTier } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
 import {
+  evaluateDoorLeafClearance,
   runProjectedDiagnostics,
   type MeasuredLocalBounds,
 } from "./projection";
-import { getShotIdForProgress, getShotLabel } from "./state";
-import { runReversibilityCheck, type ReversibilityReport } from "./timeline";
+import { createDefaultState, getShotIdForProgress, getShotLabel } from "./state";
+import { createFilmTimeline, runReversibilityCheck, type ReversibilityReport } from "./timeline";
 
 export interface SheetBrightnessSample {
   r: number;
   g: number;
   b: number;
   luminanceRatioPct: number;
+}
+
+export interface HallSurfaceSample {
+  r: number;
+  g: number;
+  b: number;
+  maxDiff: number;
+}
+
+export interface NavContrastSample {
+  avgCanvasLuminance: number;
+  contrastRatio: number;
+  theme: "dark" | "light";
 }
 
 export interface FramePerfTelemetry {
@@ -41,6 +56,8 @@ interface DebugHudProps {
   assertionWarnings: readonly string[];
   currentCameraPos: readonly [number, number, number];
   sheetBrightness: SheetBrightnessSample | null;
+  hallSurfaceSample: HallSurfaceSample | null;
+  navContrastSample: NavContrastSample | null;
   navHeightPx: number;
   measuredBounds: ReadonlyMap<number, MeasuredLocalBounds>;
   timelineSampleU?: (p: number) => number;
@@ -62,6 +79,8 @@ export function FilmDebugHud({
   assertionWarnings,
   currentCameraPos,
   sheetBrightness,
+  hallSurfaceSample,
+  navContrastSample,
   navHeightPx,
   measuredBounds,
 }: DebugHudProps) {
@@ -79,31 +98,25 @@ export function FilmDebugHud({
   const diagnostics = useMemo(() => {
     if (!showLayoutCheck) return null;
     const path = getFilmCameraPath();
-    const { curvePath, evaluateLookAt, waypointMap } = path;
-    return runProjectedDiagnostics((p, outPos, outLook) => {
-      let u = 0;
-      if (p <= 0.025) {
-        u = (p / 0.025) * waypointMap.heroEnd.u;
-      } else if (p <= 0.105) {
-        u =
-          waypointMap.heroEnd.u +
-          ((p - 0.025) / 0.08) * (waypointMap.lift.u - waypointMap.heroEnd.u);
-      } else if (p <= 0.185) {
-        u =
-          waypointMap.lift.u +
-          ((p - 0.105) / 0.08) * (waypointMap.liftEnd.u - waypointMap.lift.u);
-      } else if (p <= 0.27) {
-        u =
-          waypointMap.liftEnd.u +
-          ((p - 0.185) / 0.085) * (waypointMap.score.u - waypointMap.liftEnd.u);
-      } else {
-        u =
-          waypointMap.score.u +
-          ((p - 0.27) / 0.07) * (waypointMap.scoreEnd.u - waypointMap.score.u);
-      }
-      curvePath.getPointAt(u, outPos);
-      evaluateLookAt(u, outLook);
+    const { curvePath, evaluateLookAt } = path;
+    const tempState = createDefaultState();
+    const ctrl = createFilmTimeline(tempState);
+
+    const proj = runProjectedDiagnostics((p, outPos, outLook) => {
+      ctrl.applyProgress(p);
+      curvePath.getPointAt(tempState.cameraU, outPos);
+      evaluateLookAt(tempState.cameraU, outLook);
     }, measuredBounds);
+
+    const doorClear = evaluateDoorLeafClearance((p) => {
+      ctrl.applyProgress(p);
+      const pt = new THREE.Vector3();
+      curvePath.getPointAt(tempState.cameraU, pt);
+      return { pos: pt, doorAngle: tempState.doorAngle };
+    });
+
+    ctrl.timeline.kill();
+    return { proj, doorClear };
   }, [showLayoutCheck, measuredBounds]);
 
   const speedPolyline = speedSamples
@@ -158,6 +171,18 @@ export function FilmDebugHud({
           <span className="film-debug-badge">
             Sheet Lum: {sheetBrightness.luminanceRatioPct.toFixed(1)}% (rgb{" "}
             {sheetBrightness.r},{sheetBrightness.g},{sheetBrightness.b})
+          </span>
+        )}
+        {hallSurfaceSample && (
+          <span className="film-debug-badge">
+            Hall RGB: {hallSurfaceSample.r},{hallSurfaceSample.g},
+            {hallSurfaceSample.b} (±{hallSurfaceSample.maxDiff})
+          </span>
+        )}
+        {navContrastSample && (
+          <span className="film-debug-badge">
+            Nav ({navContrastSample.theme}): {navContrastSample.contrastRatio.toFixed(1)}
+            :1 (bgY {navContrastSample.avgCanvasLuminance.toFixed(2)})
           </span>
         )}
       </div>
@@ -273,28 +298,56 @@ export function FilmDebugHud({
           {diagnostics && (
             <div className="film-debug-table-wrap">
               <div className="film-debug-sub">
-                Live Check: Safe Violations={diagnostics.totalSafeViolations} ·
-                Overlaps={diagnostics.totalWordOverlaps} (bounds:{" "}
-                {measuredBounds.size}/20 synced)
+                Live Check: SafeErr={diagnostics.proj.totalSafeViolations} ·
+                Overlaps={diagnostics.proj.totalWordOverlaps} · Occl=
+                {diagnostics.proj.totalOccludedWords} · DoorClear=
+                {diagnostics.doorClear.minCameraToLeafDistance.toFixed(2)}u
               </div>
               <table className="film-debug-table">
                 <thead>
                   <tr>
                     <th>VP</th>
                     <th>p</th>
-                    <th>Overlap</th>
-                    <th>SafeErr</th>
+                    <th>Ovl</th>
+                    <th>Occl</th>
                     <th>MaxCap</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {diagnostics.overlapRows.map((r) => (
+                  {diagnostics.proj.overlapRows.map((r) => (
                     <tr key={`${r.viewport}-${r.progress}`}>
                       <td>{r.viewport}</td>
                       <td>{r.progress.toFixed(2)}</td>
                       <td>{r.overlapCount}</td>
-                      <td>{r.safeViolations}</td>
+                      <td>{r.occludedCount}</td>
                       <td>{r.maxCapPx.toFixed(1)}px</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="film-debug-sub" style={{ marginTop: 6 }}>
+                Hall Framing (Fill% / NextPeek%):
+              </div>
+              <table className="film-debug-table">
+                <thead>
+                  <tr>
+                    <th>VP</th>
+                    <th>Station</th>
+                    <th>Fill</th>
+                    <th>NextPeek</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {diagnostics.proj.hallFramingRows.map((hr) => (
+                    <tr key={`${hr.viewport}-${hr.station}`}>
+                      <td>{hr.viewport}</td>
+                      <td>{hr.station}</td>
+                      <td>{hr.activeFillPct.toFixed(1)}%</td>
+                      <td>
+                        {hr.nextEdgePeekPct !== null
+                          ? `${hr.nextEdgePeekPct.toFixed(1)}%`
+                          : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

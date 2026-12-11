@@ -10,6 +10,8 @@ import {
   COLUMN_BLOCK_HEIGHT,
   COLUMN_BLOCK_WIDTH,
   COLUMN_SPACING,
+  DOOR_HINGE_X,
+  JOB_DOOR_Z,
   PALETTE,
 } from "./constants";
 import type { FilmState } from "./state";
@@ -165,14 +167,19 @@ export function WeightedColumns({ stateRef }: WeightedColumnsProps) {
       colorsInitializedRef.current = true;
     }
 
-    // Stack slides smoothly into Job Wall in S3 & compresses cleanly before 0.54 in M2
+    // Stack slides along rail to (9.15, -0.72, -8.35) then docks tightly onto Door rim (10.7, -10.45) by p=0.54
     const railSlide = THREE.MathUtils.clamp(state.railProgress, 0, 1);
-    const dockShrink = 1 - THREE.MathUtils.clamp(state.stackDockProgress, 0, 1);
+    const dock = THREE.MathUtils.clamp(state.stackDockProgress, 0, 1);
+    const dockShrink = 1 - dock;
+
+    const railX = THREE.MathUtils.lerp(COLUMNS_BASE_POS[0], 9.15, railSlide);
+    const railY = THREE.MathUtils.lerp(COLUMNS_BASE_POS[1], -0.72, railSlide);
+    const railZ = THREE.MathUtils.lerp(COLUMNS_BASE_POS[2], -8.35, railSlide);
 
     group.position.set(
-      THREE.MathUtils.lerp(COLUMNS_BASE_POS[0], 11.4, railSlide),
-      COLUMNS_BASE_POS[1],
-      THREE.MathUtils.lerp(COLUMNS_BASE_POS[2], -7.8, railSlide),
+      THREE.MathUtils.lerp(railX, DOOR_HINGE_X + 0.08, dock),
+      THREE.MathUtils.lerp(railY, -0.45, dock),
+      THREE.MathUtils.lerp(railZ, JOB_DOOR_Z + 0.04, dock),
     );
     group.scale.setScalar(Math.max(0.001, dockShrink));
 
