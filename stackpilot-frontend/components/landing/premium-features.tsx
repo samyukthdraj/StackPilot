@@ -70,41 +70,85 @@ export function PremiumFeatures() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        const handleMouseMove = (e: MouseEvent) => {
-          const rect = tiltCard.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
+        gsap.set(tiltCard, { transformPerspective: 1000 });
+        const tiltX = gsap.quickTo(tiltCard, "rotateX", {
+          duration: 0.3,
+          ease: "power2.out",
+        });
+        const tiltY = gsap.quickTo(tiltCard, "rotateY", {
+          duration: 0.3,
+          ease: "power2.out",
+        });
 
-          const centerX = rect.width / 2;
-          const centerY = rect.height / 2;
+        let cachedRect: DOMRect | null = null;
+        let rafId: number | null = null;
+        let latestX = 0;
+        let latestY = 0;
 
-          const rotateX = ((y - centerY) / centerY) * -8;
-          const rotateY = ((x - centerX) / centerX) * 8;
-
-          gsap.to(tiltCard, {
-            rotateX,
-            rotateY,
-            duration: 0.3,
-            ease: "power2.out",
-            transformPerspective: 1000,
-          });
+        const invalidateRect = () => {
+          cachedRect = null;
         };
 
-        const handleMouseLeave = () => {
+        const flushTilt = () => {
+          rafId = null;
+          if (!cachedRect) {
+            cachedRect = tiltCard.getBoundingClientRect();
+          }
+          const x = latestX - cachedRect.left;
+          const y = latestY - cachedRect.top;
+          const centerX = cachedRect.width / 2;
+          const centerY = cachedRect.height / 2;
+
+          tiltX(((y - centerY) / centerY) * -8);
+          tiltY(((x - centerX) / centerX) * 8);
+        };
+
+        const handlePointerEnter = () => {
+          cachedRect = tiltCard.getBoundingClientRect();
+        };
+
+        const handlePointerMove = (e: PointerEvent) => {
+          latestX = e.clientX;
+          latestY = e.clientY;
+          if (rafId === null) {
+            rafId = requestAnimationFrame(flushTilt);
+          }
+        };
+
+        const handlePointerLeave = () => {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          cachedRect = null;
           gsap.to(tiltCard, {
             rotateX: 0,
             rotateY: 0,
             duration: 0.5,
             ease: "power2.out",
+            overwrite: "auto",
           });
         };
 
-        tiltCard.addEventListener("mousemove", handleMouseMove);
-        tiltCard.addEventListener("mouseleave", handleMouseLeave);
+        tiltCard.addEventListener("pointerenter", handlePointerEnter, {
+          passive: true,
+        });
+        tiltCard.addEventListener("pointermove", handlePointerMove, {
+          passive: true,
+        });
+        tiltCard.addEventListener("pointerleave", handlePointerLeave, {
+          passive: true,
+        });
+        window.addEventListener("resize", invalidateRect, { passive: true });
+        window.addEventListener("scroll", invalidateRect, { passive: true });
 
         return () => {
-          tiltCard.removeEventListener("mousemove", handleMouseMove);
-          tiltCard.removeEventListener("mouseleave", handleMouseLeave);
+          if (rafId !== null) cancelAnimationFrame(rafId);
+          tiltCard.removeEventListener("pointerenter", handlePointerEnter);
+          tiltCard.removeEventListener("pointermove", handlePointerMove);
+          tiltCard.removeEventListener("pointerleave", handlePointerLeave);
+          window.removeEventListener("resize", invalidateRect);
+          window.removeEventListener("scroll", invalidateRect);
           gsap.set(tiltCard, { clearProps: "transform" });
         };
       });
