@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMotion } from "@/components/providers/motion-provider";
 
 export function PremiumFooter() {
+  const pathname = usePathname();
+  const { scrollTo } = useMotion();
+
   const handleFeaturesClick = (e: React.MouseEvent) => {
-    if (window.location.pathname === "/") {
+    if (pathname === "/") {
       e.preventDefault();
-      const featuresSection = document.getElementById("features");
-      if (featuresSection) {
-        featuresSection.scrollIntoView({ behavior: "smooth" });
-      }
+      scrollTo("#features");
     }
   };
 
@@ -44,8 +46,12 @@ export function PremiumFooter() {
 
         <div className="premium-footer-links">
           <div className="premium-label-small premium-mb-40">LEGAL</div>
-          <Link href="/privacy" data-cursor="golden">Privacy Policy</Link>
-          <Link href="/terms" data-cursor="golden">Terms &amp; Conditions</Link>
+          <Link href="/privacy" data-cursor="golden">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" data-cursor="golden">
+            Terms &amp; Conditions
+          </Link>
         </div>
       </div>
 

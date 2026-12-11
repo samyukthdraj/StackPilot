@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 
 const stats = [
   { value: 95, label: "ATS PASS RATE" },
@@ -11,48 +14,51 @@ const stats = [
 export function PremiumStats() {
   const sectionRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const initCounters = () => {
-      const gsap = window.gsap;
-      const ScrollTrigger = window.ScrollTrigger;
-      if (!gsap || !ScrollTrigger || !sectionRef.current) return;
+  useGSAP(
+    () => {
+      const section = sectionRef.current;
+      if (!section) return;
 
-      const counters = sectionRef.current.querySelectorAll("[data-count]");
+      const counters = section.querySelectorAll<HTMLElement>("[data-count]");
+      const mm = gsap.matchMedia();
 
-      counters.forEach((counter) => {
-        const target = parseInt(counter.getAttribute("data-count") || "0");
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        counters.forEach((counter) => {
+          const target = parseInt(
+            counter.getAttribute("data-count") || "0",
+            10,
+          );
 
-        ScrollTrigger.create({
-          trigger: counter,
-          start: "top 80%",
-          onEnter: () => {
-            gsap.to(
-              { val: 0 },
-              {
-                val: target,
-                duration: 2.5,
-                ease: "power2.out",
-                onUpdate: function () {
-                  counter.textContent = Math.round(
-                    this.targets()[0].val,
-                  ).toString();
+          ScrollTrigger.create({
+            trigger: counter,
+            start: "top 80%",
+            onEnter: () => {
+              gsap.to(
+                { val: 0 },
+                {
+                  val: target,
+                  duration: 2.5,
+                  ease: "power2.out",
+                  onUpdate() {
+                    counter.textContent = Math.round(
+                      (this.targets()[0] as { val: number }).val,
+                    ).toString();
+                  },
                 },
-              },
-            );
-          },
+              );
+            },
+          });
         });
       });
-    };
 
-    const checkGSAP = setInterval(() => {
-      if (window.gsap && window.ScrollTrigger) {
-        clearInterval(checkGSAP);
-        setTimeout(initCounters, 100);
-      }
-    }, 100);
-
-    return () => clearInterval(checkGSAP);
-  }, []);
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        counters.forEach((counter) => {
+          counter.textContent = counter.getAttribute("data-count") || "0";
+        });
+      });
+    },
+    { scope: sectionRef },
+  );
 
   return (
     <section

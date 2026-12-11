@@ -1,41 +1,31 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { attachMagneticButtons } from "./magnetic";
 
 interface PremiumHeroProps {
   onGetStarted: () => void;
   onWatchDemo: () => void;
 }
 
+const HEADLINE_WORDS =
+  "Elevate Your Developer Career with AI Intelligence".split(" ");
+
 export function PremiumHero({ onGetStarted, onWatchDemo }: PremiumHeroProps) {
-  const headlineRef = useRef<HTMLHeadingElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const initAnimation = () => {
-      if (!window.gsap || !headlineRef.current) return;
-      
-      const ctx = window.gsap.context(() => {
-        const gsap = window.gsap;
-        const headline = headlineRef.current!;
-        const text = headline.textContent || "";
-        const words = text.split(" ");
+  useGSAP(
+    () => {
+      const container = sectionRef.current;
+      if (!container) return;
 
-        const fragment = document.createDocumentFragment();
-        words.forEach((word) => {
-          const span = document.createElement("span");
-          span.className = "word";
-          span.innerHTML = `<span style="will-change: transform, clip-path">${word}</span>`;
-          fragment.appendChild(span);
-          fragment.appendChild(document.createTextNode(" "));
-        });
-        
-        headline.innerHTML = "";
-        headline.appendChild(fragment);
+      const mm = gsap.matchMedia();
 
-        const wordSpans = headline.querySelectorAll(".word span");
-
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.fromTo(
-          wordSpans,
+          ".word span",
           { y: 40, clipPath: "inset(0 0 100% 0)", opacity: 0 },
           {
             y: 0,
@@ -45,40 +35,28 @@ export function PremiumHero({ onGetStarted, onWatchDemo }: PremiumHeroProps) {
             stagger: 0.05,
             ease: "power4.out",
             delay: 0.2,
+            clearProps: "clipPath",
           },
         );
+
+        return attachMagneticButtons(container);
       });
-      return ctx;
-    };
-
-    let animationContext: { revert: () => void } | null = null;
-    
-    const init = () => {
-      animationContext = initAnimation() as { revert: () => void };
-    };
-
-    if (document.readyState === "complete") {
-      init();
-    } else {
-      window.addEventListener("load", init);
-    }
-
-    return () => {
-      window.removeEventListener("load", init);
-      if (animationContext) {
-        animationContext.revert();
-      }
-    };
-  }, []);
+    },
+    { scope: sectionRef },
+  );
 
   return (
-    <section className="premium-hero">
+    <section ref={sectionRef} className="premium-hero">
       <div className="premium-hero-content">
-        <h1
-          ref={headlineRef}
-          className="premium-headline-large premium-hero-headline"
-        >
-          Elevate Your Developer Career with AI Intelligence
+        <h1 className="premium-headline-large premium-hero-headline">
+          {HEADLINE_WORDS.map((word, index) => (
+            <Fragment key={`${word}-${index}`}>
+              <span className="word">
+                <span>{word}</span>
+              </span>
+              {index < HEADLINE_WORDS.length - 1 ? " " : ""}
+            </Fragment>
+          ))}
         </h1>
         <p className="premium-label-small">
           AI-POWERED RESUME OPTIMIZATION • JOB MATCHING • CAREER ACCELERATION

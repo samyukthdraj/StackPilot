@@ -2,8 +2,6 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PremiumWrapper } from "@/components/landing/premium-wrapper";
-import { PremiumCursor } from "@/components/landing/premium-cursor";
 import { LordiconWrapper } from "@/components/shared/lordicon-wrapper";
 import { animations } from "@/public/icons/lordicon";
 
@@ -109,8 +107,7 @@ function OAuthCallbackContent() {
 
 export default function OAuthCallbackPage() {
   return (
-    <PremiumWrapper>
-      <PremiumCursor />
+    <div className="premium-page">
       <Suspense
         fallback={
           <div className="min-h-screen bg-[#0d0d0d] flex items-center justify-center">
@@ -125,6 +122,6 @@ export default function OAuthCallbackPage() {
       >
         <OAuthCallbackContent />
       </Suspense>
-    </PremiumWrapper>
+    </div>
   );
 }

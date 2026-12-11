@@ -9,10 +9,6 @@
   --font-display: "Playfair Display", serif;
 }
 
-html {
-  scroll-behavior: auto !important;
-}
-
 .premium-page {
   cursor: none !important;
   background: var(--color-dark);
@@ -167,7 +163,10 @@ html {
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition:
+    color 0.3s ease,
+    background-color 0.3s ease,
+    border-color 0.3s ease;
   will-change: transform;
   border: none;
   cursor: pointer;
@@ -976,5 +975,33 @@ html {
   }
   50% {
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-inner,
+  .orb-pulse,
+  .animate-in,
+  .modal-overlay,
+  .premium-cursor.click,
+  .premium-cursor-ring.click,
+  .premium-typing-cursor {
+    animation: none;
+  }
+
+  .premium-cursor,
+  .premium-cursor-ring,
+  .premium-btn-pill,
+  .premium-navbar,
+  .premium-logo,
+  .premium-nav-hamburger span,
+  .premium-nav-links a,
+  .premium-nav-links a::after,
+  .metric-card,
+  .metric-card::before,
+  .metric-border,
+  .premium-tab-item,
+  .premium-footer-links a {
+    transition: none;
   }
 }

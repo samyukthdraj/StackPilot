@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { useMotion } from "@/components/providers/motion-provider";
 
 const features = [
   {
@@ -24,25 +27,28 @@ const features = [
 ];
 
 export function PremiumFeatures() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const tiltCardRef = useRef<HTMLDivElement>(null);
+  const { prefersReducedMotion } = useMotion();
   const [activeTab, setActiveTab] = useState(0);
+  const [transitionTick, setTransitionTick] = useState(0);
   const [currentText, setCurrentText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
+    if (prefersReducedMotion) return;
+
     const currentWord = features[activeTab].title;
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setTimeout>;
 
     if (!isDeleting && currentText === currentWord) {
-      // Pause for a few seconds before deleting
       timer = setTimeout(() => setIsDeleting(true), 2500);
     } else if (isDeleting && currentText === "") {
-      // Done deleting, wait a tiny bit then move to next word
       timer = setTimeout(() => {
         setIsDeleting(false);
         setActiveTab((prev) => (prev + 1) % features.length);
       }, 500);
     } else {
-      // Typing or deleting
       const nextDelay = isDeleting ? 40 : 100;
       timer = setTimeout(() => {
         setCurrentText(
@@ -54,96 +60,86 @@ export function PremiumFeatures() {
     }
 
     return () => clearTimeout(timer);
-  }, [currentText, isDeleting, activeTab]);
+  }, [currentText, isDeleting, activeTab, prefersReducedMotion]);
 
-  useEffect(() => {
-    const initAnimations = () => {
-      const gsap = window.gsap;
-      if (!gsap) return;
-
-      // 3D tilt on image
-      const tiltCard = document.querySelector(".premium-tab-image");
+  useGSAP(
+    () => {
+      const tiltCard = tiltCardRef.current;
       if (!tiltCard) return;
 
-      const handleMouseMove = (e: MouseEvent) => {
-        const rect = tiltCard.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+      const mm = gsap.matchMedia();
 
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const handleMouseMove = (e: MouseEvent) => {
+          const rect = tiltCard.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
 
-        const rotateX = ((y - centerY) / centerY) * -8;
-        const rotateY = ((x - centerX) / centerX) * 8;
+          const centerX = rect.width / 2;
+          const centerY = rect.height / 2;
 
-        gsap.to(tiltCard, {
-          rotateX: rotateX,
-          rotateY: rotateY,
-          duration: 0.3,
-          ease: "power2.out",
-          transformPerspective: 1000,
-        });
-      };
+          const rotateX = ((y - centerY) / centerY) * -8;
+          const rotateY = ((x - centerX) / centerX) * 8;
 
-      const handleMouseLeave = () => {
-        gsap.to(tiltCard, {
-          rotateX: 0,
-          rotateY: 0,
-          duration: 0.5,
-          ease: "power2.out",
-        });
-      };
+          gsap.to(tiltCard, {
+            rotateX,
+            rotateY,
+            duration: 0.3,
+            ease: "power2.out",
+            transformPerspective: 1000,
+          });
+        };
 
-      tiltCard.addEventListener("mousemove", handleMouseMove as EventListener);
-      tiltCard.addEventListener("mouseleave", handleMouseLeave);
+        const handleMouseLeave = () => {
+          gsap.to(tiltCard, {
+            rotateX: 0,
+            rotateY: 0,
+            duration: 0.5,
+            ease: "power2.out",
+          });
+        };
 
-      return () => {
-        tiltCard.removeEventListener(
-          "mousemove",
-          handleMouseMove as EventListener,
-        );
-        tiltCard.removeEventListener("mouseleave", handleMouseLeave);
-      };
-    };
+        tiltCard.addEventListener("mousemove", handleMouseMove);
+        tiltCard.addEventListener("mouseleave", handleMouseLeave);
 
-    const checkGSAP = setInterval(() => {
-      if (window.gsap) {
-        clearInterval(checkGSAP);
-        setTimeout(initAnimations, 100);
-      }
-    }, 100);
+        return () => {
+          tiltCard.removeEventListener("mousemove", handleMouseMove);
+          tiltCard.removeEventListener("mouseleave", handleMouseLeave);
+          gsap.set(tiltCard, { clearProps: "transform" });
+        };
+      });
+    },
+    { scope: sectionRef },
+  );
 
-    return () => clearInterval(checkGSAP);
-  }, []);
+  useGSAP(
+    () => {
+      const tabImage = tiltCardRef.current;
+      if (transitionTick === 0 || prefersReducedMotion || !tabImage) return;
+
+      gsap.fromTo(
+        tabImage,
+        { opacity: 0.2, scale: 1.03 },
+        { opacity: 1, scale: 1, duration: 0.5, ease: "power2.out" },
+      );
+    },
+    { scope: sectionRef, dependencies: [transitionTick, prefersReducedMotion] },
+  );
 
   const handleTabClick = (index: number) => {
-    const gsap = window.gsap;
-    if (!gsap) return;
-
     setActiveTab(index);
     setCurrentText("");
     setIsDeleting(false);
-
-    const tabImage = document.querySelector(".premium-tab-image");
-    if (!tabImage) return;
-
-    gsap.to(tabImage, {
-      opacity: 0,
-      scale: 1.05,
-      duration: 0.3,
-      onComplete: () => {
-        gsap.to(tabImage, {
-          opacity: 1,
-          scale: 1,
-          duration: 0.5,
-          ease: "power2.out",
-        });
-      },
-    });
+    setTransitionTick((n) => n + 1);
   };
+
+  const displayedText = prefersReducedMotion
+    ? features[activeTab].title
+    : currentText;
 
   return (
     <section
+      ref={sectionRef}
       className="premium-feature-tabs premium-section-light"
       id="features"
     >
@@ -164,7 +160,7 @@ export function PremiumFeatures() {
             ))}
           </div>
 
-          <div className="premium-tab-image tilt-card">
+          <div ref={tiltCardRef} className="premium-tab-image tilt-card">
             <div
               style={{
                 width: "100%",
@@ -177,17 +173,20 @@ export function PremiumFeatures() {
                 fontSize: "48px",
               }}
             >
-              {currentText}
-              <span
-                style={{
-                  fontWeight: "300",
-                  opacity: 0.7,
-                  animation: "premiumBlink 1s step-end infinite",
-                  marginLeft: "4px",
-                }}
-              >
-                |
-              </span>
+              {displayedText}
+              {!prefersReducedMotion && (
+                <span
+                  className="premium-typing-cursor"
+                  style={{
+                    fontWeight: "300",
+                    opacity: 0.7,
+                    animation: "premiumBlink 1s step-end infinite",
+                    marginLeft: "4px",
+                  }}
+                >
+                  |
+                </span>
+              )}
             </div>
           </div>
         </div>

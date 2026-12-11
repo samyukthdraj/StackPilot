@@ -8,10 +8,12 @@ import { LogOut, LayoutDashboard, FileText, Briefcase, Target, User, Menu, Chevr
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader, SheetClose } from "@/components/ui/sheet";
 import { useState, useRef, useEffect } from "react";
 import { TruncatedText } from "@/components/shared/truncated-text";
+import { useMotion } from "@/components/providers/motion-provider";
 
 export function Header() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const { scrollTo } = useMotion();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -46,7 +48,7 @@ export function Header() {
           onClick={(e) => {
             if (pathname === "/dashboard") {
               e.preventDefault();
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              scrollTo(0);
             }
           }}
         >

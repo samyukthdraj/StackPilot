@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 
 const metrics = [
   {
@@ -26,60 +28,47 @@ const metrics = [
 ];
 
 export function PremiumMarquee() {
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const initAnimations = () => {
-      const gsap = window.gsap;
-      const ScrollTrigger = window.ScrollTrigger;
-      if (!gsap || !ScrollTrigger || !sectionRef.current) return;
+  useGSAP(
+    () => {
+      const section = sectionRef.current;
+      if (!section) return;
 
-      const metricCards = sectionRef.current.querySelectorAll(".metric-card");
+      const mm = gsap.matchMedia();
 
-      metricCards.forEach((card: unknown, index: number) => {
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.fromTo(
-          card as Element,
-          {
-            y: 60,
-            opacity: 0,
-          },
+          ".metric-card",
+          { y: 60, opacity: 0 },
           {
             y: 0,
             opacity: 1,
             duration: 0.8,
-            delay: index * 0.15,
+            stagger: 0.15,
             ease: "power3.out",
             scrollTrigger: {
-              trigger: sectionRef.current,
+              trigger: section,
               start: "top 75%",
               toggleActions: "play none none reverse",
             },
           },
         );
 
-        // Parallax effect on scroll
-        gsap.to(card as Element, {
+        gsap.to(".metrics-grid", {
           y: -20,
           ease: "none",
           scrollTrigger: {
-            trigger: card as Element,
+            trigger: section,
             start: "top bottom",
             end: "bottom top",
             scrub: 1,
           },
         });
       });
-    };
-
-    const checkGSAP = setInterval(() => {
-      if (window.gsap && window.ScrollTrigger) {
-        clearInterval(checkGSAP);
-        setTimeout(initAnimations, 100);
-      }
-    }, 100);
-
-    return () => clearInterval(checkGSAP);
-  }, []);
+    },
+    { scope: sectionRef },
+  );
 
   return (
     <section ref={sectionRef} className="premium-metrics-section">

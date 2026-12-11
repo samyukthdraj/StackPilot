@@ -17,7 +17,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { authUtil } from "@/lib/api/auth";
-import { PremiumWrapper } from "./premium-wrapper";
 import { PremiumNavbar } from "./premium-navbar";
 import { PremiumFooter } from "./premium-footer";
 import { FaGoogle, FaGithub, FaMicrosoft } from "react-icons/fa6";
@@ -232,7 +231,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
   };
 
   return (
-    <PremiumWrapper>
+    <div className="premium-page">
       <PremiumNavbar
         onLoginClick={triggerLogin}
         onRegisterClick={triggerRegister}
@@ -249,6 +248,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
             <div className="modal-glow modal-glow-2" />
           </div>
           <div
+            data-lenis-prevent
             className="w-full max-w-md max-h-[90vh] overflow-y-auto"
             style={{ cursor: "auto" }}
             onClick={(e) => e.stopPropagation()}
@@ -435,6 +435,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
             <div className="modal-glow modal-glow-2" />
           </div>
           <div
+            data-lenis-prevent
             className="w-full max-w-md max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -663,6 +664,6 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
       </main>
 
       <PremiumFooter />
-    </PremiumWrapper>
+    </div>
   );
 }

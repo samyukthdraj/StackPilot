@@ -248,16 +248,7 @@ body {
   animation: fadeIn 0.3s ease-in-out;
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   body,
   .premium-theme main {
     animation: none !important;

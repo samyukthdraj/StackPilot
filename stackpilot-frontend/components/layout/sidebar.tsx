@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, FileText, Briefcase, Target, User, Menu, X } from "lucide-react";
 import { useState } from "react";
+import { useMotion } from "@/components/providers/motion-provider";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: Home },
@@ -16,6 +17,7 @@ const navItems = [
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { scrollTo } = useMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const handleLogoClick = (e: React.MouseEvent) => {
@@ -23,7 +25,7 @@ export function Sidebar() {
 
     if (pathname === "/dashboard") {
       // If already on dashboard, scroll to top smoothly
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollTo(0);
     } else {
       // Navigate to dashboard
       router.push("/dashboard");

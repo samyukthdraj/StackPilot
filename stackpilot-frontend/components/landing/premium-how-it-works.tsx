@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 
 const steps = [
   {
@@ -26,46 +28,40 @@ const steps = [
 export function PremiumHowItWorks() {
   const sectionRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const initSteps = () => {
-      const gsap = window.gsap;
-      const ScrollTrigger = window.ScrollTrigger;
-      if (!gsap || !ScrollTrigger || !sectionRef.current) return;
+  useGSAP(
+    () => {
+      const section = sectionRef.current;
+      if (!section) return;
 
-      const stepElements = sectionRef.current.querySelectorAll(".premium-step");
+      const stepElements = section.querySelectorAll<HTMLElement>(".premium-step");
+      const mm = gsap.matchMedia();
 
-      stepElements.forEach((step, index) => {
-        gsap.fromTo(
-          step,
-          {
-            y: 50,
-            opacity: 0,
-          },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.8,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: step,
-              start: "top 85%",
-              toggleActions: "play none none reverse",
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        stepElements.forEach((step, index) => {
+          gsap.fromTo(
+            step,
+            {
+              y: 50,
+              opacity: 0,
             },
-            delay: index * 0.2,
-          },
-        );
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.8,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: step,
+                start: "top 85%",
+                toggleActions: "play none none reverse",
+              },
+              delay: index * 0.2,
+            },
+          );
+        });
       });
-    };
-
-    const checkGSAP = setInterval(() => {
-      if (window.gsap && window.ScrollTrigger) {
-        clearInterval(checkGSAP);
-        setTimeout(initSteps, 100);
-      }
-    }, 100);
-
-    return () => clearInterval(checkGSAP);
-  }, []);
+    },
+    { scope: sectionRef },
+  );
 
   return (
     <section

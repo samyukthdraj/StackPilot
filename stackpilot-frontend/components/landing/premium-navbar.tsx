@@ -2,10 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import { useMotion } from "@/components/providers/motion-provider";
+import { attachMagneticButtons } from "./magnetic";
 
 interface PremiumNavbarProps {
   onLoginClick: () => void;
   onRegisterClick: () => void;
+}
+
+function isLightBackground(color: string): boolean {
+  const rgb = color.match(/\d+/g);
+  if (!rgb || rgb.length < 3) return false;
+  const brightness =
+    (parseInt(rgb[0], 10) * 299 +
+      parseInt(rgb[1], 10) * 587 +
+      parseInt(rgb[2], 10) * 114) /
+    1000;
+  return brightness > 128;
 }
 
 export function PremiumNavbar({
@@ -13,15 +30,16 @@ export function PremiumNavbar({
   onRegisterClick,
 }: PremiumNavbarProps) {
   const navbarRef = useRef<HTMLElement>(null);
+  const pathname = usePathname();
+  const { scrollTo } = useMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const initNavbar = () => {
-      const gsap = window.gsap;
-      const ScrollTrigger = window.ScrollTrigger;
-      if (!gsap || !ScrollTrigger || !navbarRef.current) return;
+  useGSAP(
+    () => {
+      const navbar = navbarRef.current;
+      if (!navbar) return;
 
-      const sections = gsap.utils.toArray("section") as HTMLElement[];
+      const sections = gsap.utils.toArray<HTMLElement>("section");
       sections.forEach((section) => {
         const isLightSection = isLightBackground(
           window.getComputedStyle(section).backgroundColor,
@@ -32,58 +50,25 @@ export function PremiumNavbar({
           start: "top 80px",
           end: "bottom 80px",
           onEnter: () => {
-            if (isLightSection) navbarRef.current?.classList.add("scrolled");
-            else navbarRef.current?.classList.remove("scrolled");
+            navbar.classList.toggle("scrolled", isLightSection);
           },
           onEnterBack: () => {
-            if (isLightSection) navbarRef.current?.classList.add("scrolled");
-            else navbarRef.current?.classList.remove("scrolled");
+            navbar.classList.toggle("scrolled", isLightSection);
           },
         });
       });
 
-      const magneticBtns = document.querySelectorAll(".magnetic-btn");
-      magneticBtns.forEach((btn) => {
-        btn.addEventListener("mousemove", (e: Event) => {
-          const mouseEvent = e as MouseEvent;
-          const rect = (btn as HTMLElement).getBoundingClientRect();
-          const x = mouseEvent.clientX - rect.left - rect.width / 2;
-          const y = mouseEvent.clientY - rect.top - rect.height / 2;
-          gsap.to(btn, {
-            x: x * 0.3,
-            y: y * 0.3,
-            duration: 0.3,
-            ease: "power2.out",
-          });
-        });
-        btn.addEventListener("mouseleave", () => {
-          gsap.to(btn, {
-            x: 0,
-            y: 0,
-            duration: 0.5,
-            ease: "elastic.out(1, 0.3)",
-          });
-        });
-      });
-    };
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () =>
+        attachMagneticButtons(navbar),
+      );
 
-    const isLightBackground = (color: string): boolean => {
-      const rgb = color.match(/\d+/g);
-      if (!rgb || rgb.length < 3) return false;
-      const brightness =
-        (parseInt(rgb[0]) * 299 + parseInt(rgb[1]) * 587 + parseInt(rgb[2]) * 114) / 1000;
-      return brightness > 128;
-    };
-
-    const checkGSAP = setInterval(() => {
-      if (window.gsap && window.ScrollTrigger) {
-        clearInterval(checkGSAP);
-        setTimeout(initNavbar, 100);
-      }
-    }, 100);
-
-    return () => clearInterval(checkGSAP);
-  }, []);
+      return () => {
+        navbar.classList.remove("scrolled");
+      };
+    },
+    { scope: navbarRef, dependencies: [pathname] },
+  );
 
   // Close mobile menu on Escape key
   useEffect(() => {
@@ -103,30 +88,35 @@ export function PremiumNavbar({
   }, [mobileMenuOpen]);
 
   const handleFeaturesClick = (e: React.MouseEvent) => {
-    if (window.location.pathname === "/") {
+    if (pathname === "/") {
       e.preventDefault();
-      const featuresSection = document.getElementById("features");
-      if (featuresSection) {
-        featuresSection.scrollIntoView({ behavior: "smooth" });
-      }
+      scrollTo("#features");
     }
     setMobileMenuOpen(false);
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {
-    if (window.location.pathname === "/") {
+    if (pathname === "/") {
       e.preventDefault();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollTo(0);
     }
     setMobileMenuOpen(false);
   };
 
   return (
-    <nav ref={navbarRef} className={`premium-navbar${mobileMenuOpen ? " menu-open" : ""}`}>
+    <nav
+      ref={navbarRef}
+      className={`premium-navbar${mobileMenuOpen ? " menu-open" : ""}`}
+    >
       <Link
         href="/"
         className="premium-logo flex items-center"
-        style={{ cursor: "pointer", textDecoration: "none", zIndex: 1100, position: "relative" }}
+        style={{
+          cursor: "pointer",
+          textDecoration: "none",
+          zIndex: 1100,
+          position: "relative",
+        }}
         onClick={handleLogoClick}
       >
         StackPilot
@@ -145,7 +135,11 @@ export function PremiumNavbar({
       </button>
 
       <div className={`premium-nav-links${mobileMenuOpen ? " open" : ""}`}>
-        <Link href="/#features" className="premium-nav-features hidden md:block" onClick={handleFeaturesClick}>
+        <Link
+          href="/#features"
+          className="premium-nav-features hidden md:block"
+          onClick={handleFeaturesClick}
+        >
           Features
         </Link>
         <button
