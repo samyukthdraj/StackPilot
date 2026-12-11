@@ -7,6 +7,10 @@ import { TIER_CONFIG, type QualityTier } from "./constants";
 import { getFilmCameraPath } from "./camera-path";
 import { CameraRig } from "./camera-rig";
 import { ExposureRig } from "./exposure";
+import { SampleSheet } from "./sheet";
+import { FloatingWords } from "./words";
+import { WeightedColumns } from "./columns";
+import { VoidDust } from "./dust";
 import type { FilmState } from "./state";
 
 function DebugPathOverlay() {
@@ -285,7 +289,27 @@ export function FilmStage({
           isInViewport={isInViewport}
           prefersReducedMotion={prefersReducedMotion}
         />
-        {renderScenes?.({ onTextSync: handleTextSync })}
+        {renderScenes ? (
+          renderScenes({ onTextSync: handleTextSync })
+        ) : (
+          <>
+            <SampleSheet
+              stateRef={stateRef}
+              prefersReducedMotion={prefersReducedMotion}
+            />
+            <FloatingWords
+              stateRef={stateRef}
+              tier={tier}
+              onTextSync={handleTextSync}
+            />
+            <WeightedColumns stateRef={stateRef} />
+            <VoidDust
+              stateRef={stateRef}
+              tier={tier}
+              prefersReducedMotion={prefersReducedMotion}
+            />
+          </>
+        )}
         {debugMode && <DebugPathOverlay />}
       </Canvas>
     </div>
