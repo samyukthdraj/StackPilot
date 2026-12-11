@@ -7,14 +7,14 @@ import { authUtil } from "@/lib/api/auth";
 import { PremiumHero } from "./premium-hero";
 import { PremiumPageLayout } from "./premium-page-layout";
 
-const FeaturesIndex = dynamic(() =>
-  import("./features-index").then((mod) => mod.FeaturesIndex),
+const PremiumHowItWorks = dynamic(() =>
+  import("./premium-how-it-works").then((mod) => mod.PremiumHowItWorks),
 );
 const PremiumStats = dynamic(() =>
   import("./premium-stats").then((mod) => mod.PremiumStats),
 );
-const PremiumHowItWorks = dynamic(() =>
-  import("./premium-how-it-works").then((mod) => mod.PremiumHowItWorks),
+const FeaturesIndex = dynamic(() =>
+  import("./features-index").then((mod) => mod.FeaturesIndex),
 );
 const PremiumCTA = dynamic(() =>
   import("./premium-cta").then((mod) => mod.PremiumCTA),
@@ -47,9 +47,9 @@ export function PremiumLandingContainer() {
           onGetStarted={handleGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}
         />
-        <FeaturesIndex />
-        <PremiumStats />
         <PremiumHowItWorks />
+        <PremiumStats />
+        <FeaturesIndex />
         <PremiumCTA onGetStarted={handleGetStarted} />
       </PremiumPageLayout>
       <ScrollSoftPrompt onAction={handleGetStarted} />
