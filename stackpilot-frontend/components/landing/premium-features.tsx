@@ -9,19 +9,19 @@ const features = [
   {
     title: "Optimize",
     description:
-      "AI-powered resume analysis that gets you past ATS systems and into interviews",
+      "AI-powered resume parsing and 6-category ATS feedback with concrete improvement suggestions",
     image: "/images/feature-optimize.jpg",
   },
   {
     title: "Match",
     description:
-      "Smart job matching that finds opportunities perfectly aligned with your skills",
+      "Weighted job matching across experience, skills, description keywords, and job recency",
     image: "/images/feature-match.jpg",
   },
   {
     title: "Accelerate",
     description:
-      "Career insights and personalized recommendations to fast-track your growth",
+      "Spot missing skills against target descriptions, save roles, and track applications in one place",
     image: "/images/feature-accelerate.jpg",
   },
 ];

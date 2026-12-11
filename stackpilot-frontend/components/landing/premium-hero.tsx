@@ -7,13 +7,16 @@ import { attachMagneticButtons } from "./magnetic";
 
 interface PremiumHeroProps {
   onGetStarted: () => void;
-  onWatchDemo: () => void;
+  onSeeHowItWorks: () => void;
 }
 
 const HEADLINE_WORDS =
   "Elevate Your Developer Career with AI Intelligence".split(" ");
 
-export function PremiumHero({ onGetStarted, onWatchDemo }: PremiumHeroProps) {
+export function PremiumHero({
+  onGetStarted,
+  onSeeHowItWorks,
+}: PremiumHeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -65,17 +68,17 @@ export function PremiumHero({ onGetStarted, onWatchDemo }: PremiumHeroProps) {
           <button
             onClick={onGetStarted}
             className="premium-btn-pill premium-btn-light magnetic-btn"
-            aria-label="Start your free trial with StackPilot"
+            aria-label="Scan my resume free with StackPilot"
           >
-            Start Free Trial
+            Scan my resume free
           </button>
           <button
-            onClick={onWatchDemo}
+            onClick={onSeeHowItWorks}
             className="premium-btn-pill premium-btn-dark magnetic-btn"
             style={{ border: "2px solid var(--color-light)" }}
-            aria-label="Watch a demo of StackPilot features"
+            aria-label="See how StackPilot works"
           >
-            Watch Demo
+            See how it works
           </button>
         </div>
       </div>

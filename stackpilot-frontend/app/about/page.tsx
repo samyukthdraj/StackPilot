@@ -32,10 +32,9 @@ export default function AboutPage() {
             before a human ever sees their code.
           </p>
           <p>
-            By combining extremely fast PostgreSQL arrays, intelligent AI
-            parsing through the Gemini API, and a clean, accessible UX,
-            StackPilot has evolved into a premier toolsuite explicitly designed
-            to flip the odds back into the job-seeker&apos;s favor.
+            By combining structured JSON data in PostgreSQL, AI parsing through
+            the Gemini API, and an accessible UX, StackPilot helps developers
+            evaluate their resumes and match against relevant roles.
           </p>
           <p className="pt-4 font-bold text-[#f5c842] text-xl border-t border-white/10 mt-8">
             Mission: To make algorithmic ATS rejection obsolete.

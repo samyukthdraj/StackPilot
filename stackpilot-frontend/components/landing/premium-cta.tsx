@@ -4,6 +4,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { attachMagneticButtons } from "./magnetic";
+import { usePublicStats } from "@/lib/hooks/use-public-stats";
 
 interface PremiumCTAProps {
   onGetStarted: () => void;
@@ -11,6 +12,11 @@ interface PremiumCTAProps {
 
 export function PremiumCTA({ onGetStarted }: PremiumCTAProps) {
   const sectionRef = useRef<HTMLElement>(null);
+  const { data: stats } = usePublicStats();
+
+  const limitSummary = stats
+    ? `NO CREDIT CARD REQUIRED • FREE PLAN: ${stats.limits.dailyResumeScans} SCANS PER DAY`
+    : "NO CREDIT CARD REQUIRED • FREE PLAN WITH DAILY SCAN LIMITS";
 
   useGSAP(
     () => {
@@ -55,14 +61,15 @@ export function PremiumCTA({ onGetStarted }: PremiumCTAProps) {
         <button
           onClick={onGetStarted}
           className="premium-btn-pill premium-btn-light magnetic-btn"
+          aria-label="Scan my resume free with StackPilot"
         >
-          Start Free Trial
+          Scan my resume free
         </button>
         <p
           className="premium-label-small"
           style={{ marginTop: "30px", opacity: 0.6 }}
         >
-          NO CREDIT CARD REQUIRED • 14-DAY FREE TRIAL
+          {limitSummary}
         </p>
       </div>
     </section>

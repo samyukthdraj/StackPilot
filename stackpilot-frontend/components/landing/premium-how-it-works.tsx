@@ -9,19 +9,19 @@ const steps = [
     number: "01",
     title: "Upload Your Resume",
     description:
-      "Our AI analyzes your resume against thousands of successful developer profiles and ATS requirements",
+      "Upload a PDF resume up to 5MB. Gemini AI parses your skills, experience, and projects, scores it across 6 ATS categories, and suggests improvements.",
   },
   {
     number: "02",
     title: "Get Matched",
     description:
-      "Receive personalized job recommendations based on your skills, experience, and career goals",
+      "Receive job recommendations scored across your experience, skills, description keywords, and job recency.",
   },
   {
     number: "03",
-    title: "Land Interviews",
+    title: "Refine & Track Applications",
     description:
-      "Apply with confidence knowing your resume is optimized for both ATS systems and human recruiters",
+      "Review ATS-style category feedback, missing skills, and actionable revision suggestions, then save and track target roles.",
   },
 ];
 
@@ -65,6 +65,7 @@ export function PremiumHowItWorks() {
 
   return (
     <section
+      id="how-it-works"
       ref={sectionRef}
       className="premium-how-it-works premium-section-light"
       data-cursor-theme="light"

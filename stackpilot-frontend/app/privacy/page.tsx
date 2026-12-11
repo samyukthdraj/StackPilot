@@ -150,12 +150,13 @@ export default function PrivacyPolicyPage() {
             </p>
           </Section>
 
-          <Section title="6. Cookies">
+          <Section title="6. Local Storage & Cookies">
             <p>
-              We use minimal, essential session cookies to maintain your
-              authenticated state. We do not use tracking cookies or third-party
-              advertising cookies. If you use a browser extension that blocks
-              cookies, some features of the platform may not function correctly.
+              Authentication tokens and user session data are stored in your
+              browser&apos;s local storage rather than session cookies. We do not
+              use tracking cookies or third-party advertising cookies. If you
+              clear or disable browser local storage, you will be signed out and
+              authenticated features will not function until you sign in again.
             </p>
           </Section>
 

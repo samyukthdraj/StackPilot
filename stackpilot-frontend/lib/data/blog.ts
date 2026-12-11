@@ -24,156 +24,165 @@ export const blogPosts: BlogPost[] = [
     category: "Guides",
     readTime: "5 min read",
     author: "StackPilot Engineering",
-    excerpt: "75% of resumes are rejected by Applicant Tracking Systems before a single human reads them. Here's how StackPilot's AI-powered ATS scorer helps you beat that statistic.",
+    excerpt:
+      "Automated Applicant Tracking Systems filter many resumes before a human reads them. Here is how StackPilot's AI-powered ATS scorer evaluates your resume.",
     sections: [
       {
-        body: `If you've ever submitted a polished resume and heard nothing back, chances are you didn't fail the interview — you failed an algorithm. According to widely cited industry data, <strong>75% of resumes are filtered out by Applicant Tracking Systems (ATS)</strong> before they ever reach the desk of a recruiter or hiring manager. For developers, this is a particularly painful problem: the very people who build software are being screened out by software.`
+        body: `If you've ever submitted a polished resume and heard nothing back, chances are you ran into an automated parser before reaching a human reviewer. Many applications are screened or ranked down by <strong>Applicant Tracking Systems (ATS)</strong> before a recruiter or hiring manager ever opens them. For developers, this is particularly frustrating: the people who build software are being filtered by brittle parsing software.`,
       },
       {
         heading: "What Exactly Is an ATS?",
-        body: `An Applicant Tracking System is software used by companies to manage the flood of job applications they receive. When you submit your resume through LinkedIn, Indeed, or a company's career portal, it usually gets ingested by an ATS — systems like Workday, Greenhouse, Lever, or iCIMS — which parses your PDF into structured fields and scores it against the job description.
+        body: `An Applicant Tracking System is software used by companies to manage incoming applications. When you submit your resume through a job board or career portal, an ATS extracts your PDF into structured fields and scores it against the role's requirements.
         <br/><br/>
-        The problem is that most of these parsers were built years ago using brittle rule-based logic and regular expressions. They struggle with multi-column layouts, tables, fancy fonts, text embedded inside images or headers, and non-standard section names. A resume that looks stunning in Figma can be completely unreadable to a 2015-era ATS.`
+        Traditional rule-based parsers struggle with multi-column layouts, tables, decorative fonts, text inside headers/footers, and non-standard section titles. A resume that looks polished visually can lose key content during text extraction.`,
       },
       {
         heading: "How StackPilot's ATS Scorer Works",
-        body: `StackPilot approaches this problem differently. When you upload a PDF resume to StackPilot, our backend uses the <strong>Gemini API</strong> — Google DeepMind's generative AI — to semantically extract structured information from your document. This means it understands context, not just keywords. It doesn't just look for the word "TypeScript" — it understands that "built a React/TS monorepo" implies TypeScript proficiency.
+        body: `StackPilot approaches evaluation transparently. When you upload a selectable PDF resume (up to 5MB), our backend extracts text with pdfjs-dist and uses the <strong>Gemini API</strong> to parse structured sections and score the document objectively.
         <br/><br/>
-        After extraction, your resume data is scored across <strong>6 weighted categories</strong>:`,
-        code: `Skill Match           → 90% weight factor
-Project Strength      → 75% weight factor
-Experience Relevance  → 80% weight factor
-Resume Structure      → 95% weight factor
-Keyword Density       → 85% weight factor
-Action Verbs          → 70% weight factor`
+        Your overall ATS score (0–100) is calculated as a weighted sum across <strong>6 categories</strong>:`,
+        code: `Skill Match           → 40% weight
+Project Strength      → 20% weight
+Experience Relevance  → 15% weight
+Resume Structure      → 10% weight
+Keyword Density       → 10% weight
+Action Verbs          →  5% weight
+──────────────────────────────────
+Total Score           →  0–100`,
       },
       {
         heading: "What You Can Do Right Now",
-        body: `Here are concrete, actionable changes to your resume that consistently improve ATS scores inside StackPilot and across most commercial ATS platforms:
+        body: `Here are concrete changes that consistently improve ATS extraction quality and clarity:
         <br/><br/>
         <ul style="padding-left:24px; list-style: disc; margin-bottom: 20px; line-height: 2;">
-          <li><strong>Use a single-column layout.</strong> Multi-column PDFs confuse parsers — text is extracted in random order. Clean, top-to-bottom single column is reliably parsed.</li>
-          <li><strong>Use standard section headers.</strong> "Experience", "Education", "Skills", "Projects" — not "My Journey" or "What I've Built". ATS parsers look for canonical labels.</li>
-          <li><strong>Mirror keywords from the JD exactly.</strong> If the job says "Kubernetes", don't write "K8s". If it says "TypeScript", not "TS". Exact string matching still matters for legacy parsers.</li>
-          <li><strong>Avoid headers, footers, and text boxes.</strong> Most parsers skip content outside the main document body. Put your contact info in the body proper.</li>
-          <li><strong>Lead with strong action verbs.</strong> "Architected", "Deployed", "Reduced" — not "Responsible for" or "Helped with". StackPilot's scoring engine gives significant weight to the 70 most impactful engineering action verbs.</li>
+          <li><strong>Use a single-column layout.</strong> Multi-column PDFs can scramble reading order during text extraction. A single-column flow is parsed reliably.</li>
+          <li><strong>Use standard section headers.</strong> Label sections cleanly as "Experience", "Education", "Skills", and "Projects" so parsers map fields accurately.</li>
+          <li><strong>Mirror keywords from the job description.</strong> Match exact stack names (such as "TypeScript" or "Kubernetes") alongside plain context rather than relying solely on shorthand.</li>
+          <li><strong>Keep contact details in the main body.</strong> Avoid hiding contact info or skills inside complex header boxes, tables, or images.</li>
+          <li><strong>Lead bullets with strong action verbs.</strong> Open experience bullet points with specific past-tense verbs such as "Architected", "Deployed", or "Reduced" — our Action Verbs category scores how consistently bullets start with active phrasing.</li>
         </ul>
-        Run your resume through StackPilot's free ATS scan to see your exact score breakdown across all six categories, along with the specific keywords our system detected versus those it missed.`,
-        quote: `"75% of resumes are rejected before a human ever reads them. Stop submitting blind — know your score before you apply."`
+        Run your resume through StackPilot's free ATS scan to inspect your breakdown across all six categories alongside strengths and concrete suggestions.`,
+        quote: `"Automated screening filters catch formatting and keyword gaps long before a human review — check your score and gaps before you apply."`,
       },
       {
         heading: "Skill Gap Identification",
-        body: `One of StackPilot's most differentiating features is skill gap analysis. After scoring your resume against a target job, we surface which skills appear prominently in the job description that are absent or underrepresented in your resume. This tells you exactly what to highlight, add, or develop before your next application — turning a 62% match into a 89% match.`
-      }
-    ]
+        body: `When matching your resume against job listings, StackPilot surfaces matched skills alongside missing skills mentioned in the posting. That lets you immediately see which experience or technologies need clearer representation before your next application.`,
+      },
+    ],
   },
   {
     slug: "why-contributing-matters",
-    title: "Why Your Job Search Is Taking 11 Hours a Week — and How to Fix It",
+    title:
+      "Why Developer Job Searching Takes So Much Manual Effort — and How to Fix It",
     date: "March 28, 2026",
     category: "Insights",
     readTime: "4 min read",
     author: "StackPilot Team",
-    excerpt: "The average developer spends 11 hours a week searching for relevant job opportunities. StackPilot's intelligent matching algorithm is built to change that.",
+    excerpt:
+      "Sorting through generic job boards takes hours of repetitive filtering. StackPilot's weighted matching algorithm helps prioritize roles where your experience already fits.",
     sections: [
       {
-        body: `Developer job searching in 2026 is paradoxically harder than it was a decade ago. There are more jobs, more platforms, more filters — and yet finding the <em>right</em> opportunity still takes an astonishing amount of manual effort. Research from the broader recruiting industry consistently surfaces the same number: <strong>job seekers spend approximately 11 hours per week</strong> just searching for relevant positions. For a full-time developer who is also working, that's a second job layered on top of the first.`
+        body: `Developer job searching is paradoxically harder even with more platforms than ever before. There are more listings and filters across dozens of sites, yet finding genuinely relevant engineering roles still demands substantial manual reading and comparison. For a working developer, vetting listings after work quickly becomes a second job.`,
       },
       {
         heading: "The Problem with Generic Job Boards",
-        body: `Platforms like Indeed, LinkedIn, and Glassdoor are built around a search-box model. You type a title ("Senior Backend Engineer"), pick a location, maybe set a salary range — and get back thousands of loosely ranked results. The burden of matching is entirely on you.
+        body: `Traditional job boards rely on manual keyword searches. You enter a broad title like "Senior Backend Engineer", pick a region, and get pages of loosely sorted results — leaving all the qualification filtering up to you.
         <br/><br/>
-        Most of those results have already been open for weeks. Many are no longer actively being filled. A significant portion require skills you don't have yet, in stacks you've never used. You spend 45 minutes reading a job description only to apply and never hear back, because your resume scored below their internal threshold for a keyword you didn't think to include.`,
-        quote: `"Poor job-skill matching leads to wasted applications. StackPilot was built specifically to solve this."`
+        Many results require core tools you do not use or target a different seniority level. Reading through dozens of long descriptions just to check overlap wastes valuable energy before you even submit a tailored application.`,
+        quote: `"Poor role-to-resume matching leads to wasted applications. StackPilot was built to make skill and title alignment visible upfront."`,
       },
       {
         heading: "How StackPilot's Matching Algorithm Works",
-        body: `StackPilot pulls live jobs from the <strong>Adzuna API</strong>, one of the largest real-time job aggregators, syncing roles across countries, stacks, and experience levels. When you upload your resume, our scoring engine computes a weighted match score for every available job using the following formula:`,
+        body: `StackPilot syncs developer listings from <strong>JSearch, Adzuna, and Arbeitnow</strong> across supported regions. For your active resume, our matching engine computes a 0–100 score per job using the formula in <code>JobMatchingService</code>:`,
         code: `Match Score Breakdown:
 ─────────────────────────────
-  Skill Match           60%
-  Keyword Relevance     25%
-  Experience Level      10%
-  Job Recency           5%
+  Experience Relevance  50%
+  Skill Match           30%
+  Keyword Score         15%
+  Job Recency            5%
 ─────────────────────────────
-Total Score:           0–100%`
+Note: Roles scoring below 20% on Experience Relevance
+receive a 50% penalty on total score.
+Total Score:           0–100%`,
       },
       {
-        heading: "Real-Time, Filtered, Ranked",
-        body: `You don't need to search. StackPilot's job feed shows you the matches we've already computed for your profile — ranked by match score, filterable by country, salary, role type, and date posted. Each match card shows you the score, which skills we detected in both your resume and the job description, and which skills are missing.
-        <br/><br/>
-        Instead of spending 11 hours browsing, you spend 11 minutes reviewing the roles where you already have a strong signal.`
+        heading: "Ranked, Filterable Matches",
+        body: `Instead of starting from scratch on every job board, StackPilot's match feed scores roles against your parsed skills and experience titles and lets you filter by country, salary, job type, and posting recency. Each card surfaces both matched skills and missing skills so you know where you stand immediately.`,
       },
       {
         heading: "Application Tracking — Built In",
-        body: `StackPilot also includes a lightweight job application tracker. Save roles you're interested in, mark them as Applied, and add personal notes or tags. A personal statistics dashboard tracks how many resumes you've scanned, how many jobs you've applied to, and how your match scores trend over time — giving you a clear picture of whether your resume improvements are actually paying off.`
-      }
-    ]
+        body: `StackPilot also includes a lightweight saved-jobs and application tracker. Bookmark promising openings within your tier limit, record application status, attach notes, and review how your ATS scores change as you refine your resume.`,
+      },
+    ],
   },
   {
     slug: "stackpilot-open-core",
     title: "StackPilot 1.0: What We Built, How We Built It, and What's Next",
     date: "March 15, 2026",
     category: "Company Updates",
-    readTime: "2 min read",
+    readTime: "3 min read",
     author: "Samyukth Dharmarajan, Founder",
-    excerpt: "A technical deep-dive into the architecture of StackPilot 1.0 — our AI-powered career intelligence platform built entirely on TypeScript.",
+    excerpt:
+      "A technical look at StackPilot's architecture — our AI-powered career intelligence platform built end to end in TypeScript.",
     sections: [
       {
-        body: `StackPilot 1.0 is now live at <a href="https://stackpilot-jext.onrender.com" target="_blank" rel="noopener noreferrer" style="color:#f5c842;text-decoration:underline;">stackpilot-jext.onrender.com</a>. This post is a transparent account of what we built, the architectural decisions we made, and what's on the roadmap.`
+        body: `StackPilot is live at <a href="https://stackpilot-jext.onrender.com" target="_blank" rel="noopener noreferrer" style="color:#f5c842;text-decoration:underline;">stackpilot-jext.onrender.com</a>. Here is a transparent overview of the stack running in production and what is planned next.`,
       },
       {
         heading: "The Stack",
-        body: `StackPilot is a TypeScript-first, full-stack application:`,
+        body: `StackPilot is a TypeScript full-stack application:`,
         code: `Frontend:
   Next.js 16 (App Router) + React 19
   TypeScript (strict mode)
-  Tailwind CSS v4
+  Tailwind CSS v4 + Radix UI
+  GSAP + Lenis (scroll & animation)
   TanStack Query + Zustand (state)
   React Hook Form + Zod (validation)
   Recharts (data visualization)
 
 Backend:
-  NestJS 10 + TypeScript (strict mode)
-  PostgreSQL on Neon (serverless)
-  TypeORM
+  NestJS 11 + TypeScript (strict mode)
+  PostgreSQL on Neon (serverless) + TypeORM
   JWT + Passport + OAuth (Google, GitHub, Microsoft)
-  Gemini API (AI resume parsing)
-  Adzuna API (live job data)
+  Gemini API (AI resume parsing & ATS scoring)
+  JSearch, Adzuna & Arbeitnow APIs (live job sync)
   Nodemailer + Handlebars (email)
-  @nestjs/schedule (cron jobs)`
+  @nestjs/schedule (cron jobs)`,
       },
       {
-        heading: "What Phase 1 (MVP) Shipped",
-        body: `The 1.0 release ships a complete, end-to-end career intelligence platform:
+        heading: "What Is Live Today",
+        body: `StackPilot ships a complete end-to-end developer workflow:
         <br/><br/>
         <ul style="padding-left:24px; list-style: disc; margin-bottom: 20px; line-height: 2.2;">
-          <li><strong>Authentication</strong> — JWT-based auth with Google, GitHub, and Microsoft OAuth. Passwords hashed with bcrypt. Rate limiting and input validation via class-validator and Zod.</li>
-          <li><strong>Resume parsing</strong> — PDF upload processed through the Gemini API for semantic entity extraction: skills, job titles, experience, education, projects.</li>
-          <li><strong>ATS scoring</strong> — A 0–100 score across 6 categories with detailed per-category breakdowns and skill gap identification.</li>
-          <li><strong>Job matching</strong> — 60/25/10/5 weighted scoring against live Adzuna jobs. Filterable by country, salary, and recency.</li>
-          <li><strong>Application tracker</strong> — Save jobs, mark as applied, add notes and tags, track progress over time.</li>
-          <li><strong>Email notifications</strong> — Welcome emails, job match alerts, and daily digests using Nodemailer + Handlebars templates.</li>
-          <li><strong>Admin dashboard</strong> — User management, usage analytics, job sync controls, and revenue tracking.</li>
-          <li><strong>Premium UI</strong> — A high-end, responsive interface built with Tailwind CSS v4 and framer-motion.</li>
-        </ul>`
+          <li><strong>Authentication</strong> — JWT auth with bcrypt password hashing and Google, GitHub, and Microsoft OAuth, backed by class-validator and Zod input validation.</li>
+          <li><strong>Resume parsing</strong> — PDF upload (up to 5MB) extracted via pdfjs-dist and structured through the Gemini API for skills, experience, education, and projects.</li>
+          <li><strong>ATS scoring</strong> — A 0–100 weighted score across 6 categories (40/20/15/10/10/5) with plain-English feedback, strengths, and actionable suggestions.</li>
+          <li><strong>Job matching</strong> — 50/30/15/5 weighted scoring (experience, skills, description keywords, recency) against jobs synced from JSearch, Adzuna, and Arbeitnow.</li>
+          <li><strong>Saved jobs & tracker</strong> — Save target postings, track application status, add notes, and monitor usage limits.</li>
+          <li><strong>Email notifications</strong> — Welcome messages, password resets, job match alerts, and scheduled digests via Nodemailer + Handlebars.</li>
+          <li><strong>Admin dashboard</strong> — User management, job sync triggers, and platform analytics.</li>
+          <li><strong>Responsive interface</strong> — Built with Tailwind CSS v4, Radix UI primitives, GSAP, and Lenis.</li>
+        </ul>`,
       },
       {
-        heading: "What's Coming in Phase 2 and Beyond",
-        body: `The roadmap is public and we're committed to shipping it:
+        heading: "What's Planned Next",
+        body: `Future roadmap areas under consideration:
         <br/><br/>
-        <strong>Phase 2 — Enhancement:</strong> End-to-end tests, Swagger API docs, performance optimizations, a React Native mobile app, and a Chrome extension for one-click job analysis.
+        <strong>Quality & Platform Hardening:</strong> Expanded end-to-end test coverage, tighter validation, and UX refinements across desktop and mobile.
         <br/><br/>
-        <strong>Phase 3 — Monetization:</strong> Pro and Enterprise subscription tiers via Stripe. Advanced analytics, team accounts, and a white-label solution for career coaches and universities.
+        <strong>Pro Copilot Tier (Coming Soon):</strong> Higher daily limits and optional expanded career workflow tools once billing infrastructure is ready.
         <br/><br/>
-        <strong>Phase 4 — Scale:</strong> Multi-language resume support, additional job sources (LinkedIn, Indeed), an AI-powered cover letter generator, interview prep tools, and salary negotiation insights.`,
-        quote: `"We're building the infrastructure layer for the developer job market — starting with everything that should have always been transparent: your score, your gaps, your matches."`
-      }
-    ]
-  }
+        <strong>Broader Tooling:</strong> Multi-language resume evaluation, additional job sources, and deeper tailoring workflows.`,
+        quote: `"We're building practical developer career tooling around clarity first: transparent weights, explicit skill gaps, and clear limits."`,
+      },
+    ],
+  },
 ];
 
-export const blogContent: Record<string, BlogPost> = blogPosts.reduce((acc, post) => {
-  acc[post.slug] = post;
-  return acc;
-}, {} as Record<string, BlogPost>);
+export const blogContent: Record<string, BlogPost> = blogPosts.reduce(
+  (acc, post) => {
+    acc[post.slug] = post;
+    return acc;
+  },
+  {} as Record<string, BlogPost>,
+);

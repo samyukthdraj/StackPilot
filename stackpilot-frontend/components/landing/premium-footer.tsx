@@ -57,7 +57,7 @@ export function PremiumFooter() {
       </div>
 
       <div className="premium-footer-bottom">
-        © 2025 StackPilot. All rights reserved.
+        © {new Date().getFullYear()} StackPilot. All rights reserved.
       </div>
     </footer>
   );
