@@ -1,7 +1,14 @@
 import * as THREE from "three";
+import {
+  HALL_CAMERA_Z,
+  HALL_WALL_Z,
+  JOB_WALL_CENTER_X,
+  STATION_ANCHOR_X,
+} from "./constants";
 
 export type WaypointName =
   | "hero"
+  | "heroEnd"
   | "lift"
   | "liftEnd"
   | "score"
@@ -32,14 +39,7 @@ export interface SpeedSample {
 
 export const DOOR_THRESHOLD_Z = -9.55;
 export const CORNER_RADIUS = 2.5;
-export const HALL_CAMERA_Z = -12.4;
-export const HALL_WALL_Z = -16.8;
-export const STATION_PITCH = 4.4;
-export const STATION_ANCHOR_X = {
-  station1: 15.0,
-  station2: 19.4,
-  station3: 23.8,
-} as const;
+export { HALL_CAMERA_Z, HALL_WALL_Z, STATION_ANCHOR_X };
 
 /**
  * Constant-y quarter-circle arc of radius 2.5 connecting the -z threshold line
@@ -118,24 +118,25 @@ export interface FilmCameraPath {
 let cachedFilmPath: FilmCameraPath | null = null;
 
 /**
- * Builds the single continuous camera path once and computes arc-length `u`
- * dynamically for every named waypoint.
+ * Single continuous C1 camera path across Void, Door threshold, rounded corner (R=2.5),
+ * and three Hall stations ending at Station 3 anchor.
  */
 export function getFilmCameraPath(): FilmCameraPath {
   if (cachedFilmPath) return cachedFilmPath;
 
-  const pHero = new THREE.Vector3(-0.08, 0.12, 6.7);
-  const pLift = new THREE.Vector3(0.14, 0.19, 6.78);
-  const pLiftEnd = new THREE.Vector3(0.32, 0.25, 6.85);
-  const pScore = new THREE.Vector3(4.35, 0.25, 6.4);
-  const pScoreEnd = new THREE.Vector3(5.35, 0.28, 6.1);
-  const pMatch = new THREE.Vector3(9.6, 0.72, 1.4);
-  const pDoorApproach = new THREE.Vector3(12.0, 0.05, -6.2);
-  const pDwellStart = new THREE.Vector3(12.0, 0.0, -9.2);
-  const pThreshold = new THREE.Vector3(12.0, 0.0, DOOR_THRESHOLD_Z);
-  const pCornerStart = new THREE.Vector3(12.0, 0.0, -9.9);
+  const pHero = new THREE.Vector3(-0.38, 0.1, 6.95);
+  const pHeroEnd = new THREE.Vector3(0.32, 0.16, 6.65);
+  const pLift = new THREE.Vector3(0.72, 0.22, 7.15);
+  const pLiftEnd = new THREE.Vector3(1.15, 0.26, 7.25);
+  const pScore = new THREE.Vector3(3.85, 0.2, 6.65);
+  const pScoreEnd = new THREE.Vector3(6.25, 0.42, 5.1);
+  const pMatch = new THREE.Vector3(9.8, 0.45, 0.8);
+  const pDoorApproach = new THREE.Vector3(JOB_WALL_CENTER_X, 0.04, -5.8);
+  const pDwellStart = new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -9.2);
+  const pThreshold = new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, DOOR_THRESHOLD_Z);
+  const pCornerStart = new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -9.9);
   const pCornerEnd = new THREE.Vector3(
-    12.0 + CORNER_RADIUS,
+    JOB_WALL_CENTER_X + CORNER_RADIUS,
     0.0,
     -9.9 - CORNER_RADIUS,
   );
@@ -155,10 +156,11 @@ export function getFilmCameraPath(): FilmCameraPath {
     HALL_CAMERA_Z,
   );
 
-  // Segment 1: Void approach spline ending strictly collinear along -Z into the corner
+  // Segment 1: Void approach spline collinear along -Z into the corner
   const voidSpline = new THREE.CatmullRomCurve3(
     [
       pHero,
+      pHeroEnd,
       pLift,
       pLiftEnd,
       pScore,
@@ -176,7 +178,7 @@ export function getFilmCameraPath(): FilmCameraPath {
 
   // Segment 2: Explicit circular arc (R = 2.50, y = 0) turning -Z -> +X
   const cornerArc = new HallCornerArcCurve(
-    12.0 + CORNER_RADIUS,
+    JOB_WALL_CENTER_X + CORNER_RADIUS,
     -9.9,
     CORNER_RADIUS,
     0.0,
@@ -213,85 +215,91 @@ export function getFilmCameraPath(): FilmCameraPath {
       name: "hero",
       progress: 0.0,
       u: 0,
-      lookAt: new THREE.Vector3(0.0, -0.05, 0.0),
+      lookAt: new THREE.Vector3(0.02, -0.05, 0.0),
+    },
+    {
+      name: "heroEnd",
+      progress: 0.025,
+      u: toGlobalUVoid(pHeroEnd),
+      lookAt: new THREE.Vector3(-0.2, -0.03, 0.0),
     },
     {
       name: "lift",
-      progress: 0.13,
+      progress: 0.105,
       u: toGlobalUVoid(pLift),
-      lookAt: new THREE.Vector3(0.02, -0.02, 0.0),
+      lookAt: new THREE.Vector3(-0.08, 0.0, 0.0),
     },
     {
       name: "liftEnd",
       progress: 0.2,
       u: toGlobalUVoid(pLiftEnd),
-      lookAt: new THREE.Vector3(0.05, 0.0, 0.0),
+      lookAt: new THREE.Vector3(0.05, 0.02, 0.0),
     },
     {
       name: "score",
       progress: 0.27,
       u: toGlobalUVoid(pScore),
-      lookAt: new THREE.Vector3(4.95, 0.05, -1.2),
+      lookAt: new THREE.Vector3(4.95, 0.0, -1.2),
     },
     {
       name: "scoreEnd",
       progress: 0.34,
       u: toGlobalUVoid(pScoreEnd),
-      lookAt: new THREE.Vector3(5.05, 0.05, -1.25),
+      lookAt: new THREE.Vector3(5.1, -0.02, -1.2),
     },
     {
       name: "match",
-      progress: 0.44,
+      progress: 0.43,
       u: toGlobalUVoid(pMatch),
-      lookAt: new THREE.Vector3(11.8, 0.08, -9.5),
+      lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.05, -10.45),
     },
     {
       name: "doorApproach",
-      progress: 0.55,
+      progress: 0.54,
       u: toGlobalUVoid(pDoorApproach),
-      lookAt: new THREE.Vector3(12.0, 0.0, -12.0),
+      lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -12.8),
     },
     {
       name: "dwellStart",
       progress: 0.605,
       u: toGlobalUVoid(pDwellStart),
-      lookAt: new THREE.Vector3(12.0, 0.0, -15.2),
+      lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -15.4),
     },
     {
       name: "threshold",
       progress: 0.62,
       u: toGlobalUVoid(pThreshold),
-      lookAt: new THREE.Vector3(12.0, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, HALL_WALL_Z),
     },
     {
       name: "dwellEnd",
       progress: 0.635,
       u: lenVoid / totalLength,
-      lookAt: new THREE.Vector3(12.4, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(JOB_WALL_CENTER_X + 0.5, 0.0, HALL_WALL_Z),
     },
     {
       name: "hallEntry",
-      progress: 0.67,
+      progress: 0.675,
       u: (lenVoid + lenArc) / totalLength,
-      lookAt: new THREE.Vector3(14.7, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station1",
-      progress: 0.70,
+      progress: 0.74,
       u: toGlobalUHall(pStation1.x),
-      lookAt: new THREE.Vector3(pStation1.x + 0.3, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station2",
-      progress: 0.80,
+      progress: 0.85,
       u: toGlobalUHall(pStation2.x),
-      lookAt: new THREE.Vector3(pStation2.x + 0.3, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(pStation2.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station3",
-      progress: 0.90,
+      progress: 0.94,
       u: 1.0,
-      lookAt: new THREE.Vector3(pStation3.x + 0.3, 0.0, HALL_WALL_Z),
+      lookAt: new THREE.Vector3(pStation3.x, 0.0, HALL_WALL_Z),
     },
   ];
 
@@ -315,7 +323,6 @@ export function getFilmCameraPath(): FilmCameraPath {
     0.5,
   );
 
-  // Piece-wise lookup matching exact computed u values so look targets stay locked to camera u
   const evaluateLookAt = (u: number, out = new THREE.Vector3()): THREE.Vector3 => {
     const clampedU = THREE.MathUtils.clamp(u, 0, 1);
     for (let i = 0; i < waypoints.length - 1; i++) {
@@ -343,9 +350,6 @@ export function getFilmCameraPath(): FilmCameraPath {
   return cachedFilmPath;
 }
 
-/**
- * Verifies waypoint precision invariants in development.
- */
 export function runCameraPathAssertions(
   sampleCameraU: (p: number) => number,
 ): string[] {
@@ -371,8 +375,8 @@ export function runCameraPathAssertions(
   }
 
   const holdChecks: Array<[string, number, number]> = [
-    ["Station 1", 0.73, waypointMap.station1.position.x],
-    ["Station 2", 0.83, waypointMap.station2.position.x],
+    ["Station 1", 0.74, waypointMap.station1.position.x],
+    ["Station 2", 0.85, waypointMap.station2.position.x],
     ["Station 3", 0.94, waypointMap.station3.position.x],
   ];
 

@@ -4,6 +4,7 @@ export const PALETTE = {
   gold: "#f5c842",
   highlight: "#fff2c2",
   mutedGold: "#8a6a00",
+  hallMutedGold: "#5c4500",
   warmDoor: "#e9b84a",
   missingRed: "#d4533b",
 } as const;
@@ -15,8 +16,11 @@ export const M1_WRAPPER_HEIGHT_SVH = Math.round(
   100 + FULL_FILM_TRAVEL_SVH * M1_MAX_PROGRESS,
 );
 
-/** Single-layer exponential damping constant (12–14 range -> ~164ms to 90% settle). */
+/** Single-layer exponential damping constant (14 -> ~167ms 60Hz settle). */
 export const FILM_DAMP_LAMBDA = 14;
+
+/** Scroll progress where transparent dark navbar flips to cream (measured safe >=4.5:1 both directions). */
+export const NAV_FLIP_PROGRESS = 0.61;
 
 export const PLAYFAIR_REGULAR_WOFF =
   "/fonts/playfair-display-latin-400-normal.woff";
@@ -152,6 +156,8 @@ export const SHEET_BASE_ROTATION: readonly [number, number, number] = [
 ];
 export const SHEET_WIDTH = 2.24;
 export const SHEET_HEIGHT = 3.04;
+/** Normalized vertical end of the sheet title/header block (0..0.178 excluded from word slots & settle). */
+export const SHEET_HEADER_MAX_V = 0.145;
 
 export const COLUMNS_BASE_POS: readonly [number, number, number] = [
   4.95, -0.78, -1.2,
@@ -161,7 +167,84 @@ export const COLUMN_BLOCK_WIDTH = 0.38;
 export const COLUMN_BLOCK_HEIGHT = 0.185;
 export const COLUMN_BLOCK_GAP = 0.032;
 
-export const WORD_BASE_FONT_SIZE = 0.168;
+export const JOB_WALL_Z = -10.52;
+export const JOB_DOOR_Z = -10.45;
+export const JOB_SIBLING_Z = -10.42;
+export const JOB_WALL_CENTER_X = 12.0;
+export const JOB_SHEET_PITCH = 2.6;
+export const DOOR_WIDTH = 2.6;
+export const DOOR_HEIGHT = 3.4;
+export const DOOR_HINGE_X = JOB_WALL_CENTER_X - DOOR_WIDTH * 0.5; // 10.7
+
+export const HALL_WALL_Z = -17.2;
+export const HALL_CAMERA_Z = -12.4;
+export const HALL_STATION_PITCH = 3.85;
+export const HALL_SPECIMEN_WIDTH = 2.85;
+export const STATION_ANCHOR_X = {
+  station1: 15.0,
+  station2: 15.0 + HALL_STATION_PITCH,
+  station3: 15.0 + HALL_STATION_PITCH * 2,
+} as const;
+
+export interface JobWallSheetSpec {
+  id: number;
+  title: string;
+  matchPct: number;
+  roleTag: string;
+  highlights: readonly string[];
+  isDoor: boolean;
+  x: number;
+}
+
+export const JOB_WALL_SHEETS: readonly JobWallSheetSpec[] = [
+  {
+    id: 0,
+    title: "Backend API Engineer",
+    matchPct: 78,
+    roleTag: "EXAMPLE MATCH",
+    highlights: ["Node.js", "PostgreSQL", "REST APIs"],
+    isDoor: false,
+    x: JOB_WALL_CENTER_X - JOB_SHEET_PITCH * 2,
+  },
+  {
+    id: 1,
+    title: "Full-Stack TypeScript Dev",
+    matchPct: 86,
+    roleTag: "EXAMPLE MATCH",
+    highlights: ["React", "Next.js", "TypeScript"],
+    isDoor: false,
+    x: JOB_WALL_CENTER_X - JOB_SHEET_PITCH,
+  },
+  {
+    id: 2,
+    title: "Senior Platform Engineer",
+    matchPct: 92,
+    roleTag: "EXAMPLE MATCH · BEST FIT",
+    highlights: ["TypeScript", "NestJS", "Docker", "PostgreSQL"],
+    isDoor: true,
+    x: JOB_WALL_CENTER_X,
+  },
+  {
+    id: 3,
+    title: "Distributed Systems Dev",
+    matchPct: 84,
+    roleTag: "EXAMPLE MATCH",
+    highlights: ["Go", "Redis", "Kubernetes"],
+    isDoor: false,
+    x: JOB_WALL_CENTER_X + JOB_SHEET_PITCH,
+  },
+  {
+    id: 4,
+    title: "Infrastructure Engineer",
+    matchPct: 74,
+    roleTag: "EXAMPLE MATCH",
+    highlights: ["Terraform", "AWS", "CI/CD"],
+    isDoor: false,
+    x: JOB_WALL_CENTER_X + JOB_SHEET_PITCH * 2,
+  },
+];
+
+export const WORD_BASE_FONT_SIZE = 0.154;
 export type WordSizeTier = 0 | 1 | 2;
 
 export function getWordTierScale(sizeTier: WordSizeTier): number {
@@ -194,126 +277,81 @@ export interface TickSlotSpec {
   widthNorm: number;
 }
 
-interface RawWordToken {
+interface CuratedColSpec {
   text: string;
   categoryIndex: number;
   sizeTier: WordSizeTier;
   isMetric?: boolean;
+  col: 0 | 1 | 2;
+  slotV: number;
+  pocketY: number;
 }
 
-/**
- * 20 curated technical & metric tokens ordered across 8 staggered alternating
- * [3-short, 2-long] bands so neither sheet origins nor lifted words overlap on
- * desktop (1440/1920) or portrait (390) viewports:
- * - 7 primary (tier 0, scale 1.0)
- * - 7 secondary (tier 1, scale 0.75)
- * - 6 tertiary (tier 2, scale 0.55, 70% opacity; includes 3 tracked metrics)
- */
-const CURATED_TOKENS: readonly RawWordToken[] = [
-  // Band 0 (3 short)
-  { text: "React", categoryIndex: 0, sizeTier: 0 },
-  { text: "42MS P99", categoryIndex: 1, sizeTier: 2, isMetric: true },
-  { text: "AWS", categoryIndex: 0, sizeTier: 1 },
-  // Band 1 (2 long)
-  { text: "TypeScript", categoryIndex: 0, sizeTier: 0 },
-  { text: "GraphQL", categoryIndex: 0, sizeTier: 1 },
-  // Band 2 (3 short)
-  { text: "Docker", categoryIndex: 0, sizeTier: 0 },
-  { text: "Go", categoryIndex: 0, sizeTier: 2 },
-  { text: "CI/CD", categoryIndex: 4, sizeTier: 1 },
-  // Band 3 (2 long)
-  { text: "PostgreSQL", categoryIndex: 0, sizeTier: 0 },
-  { text: "10M REQ/DAY", categoryIndex: 1, sizeTier: 2, isMetric: true },
-  // Band 4 (3 short)
-  { text: "Next.js", categoryIndex: 0, sizeTier: 0 },
-  { text: "TypeORM", categoryIndex: 0, sizeTier: 2 },
-  { text: "Redis", categoryIndex: 0, sizeTier: 1 },
-  // Band 5 (2 long)
-  { text: "Kubernetes", categoryIndex: 0, sizeTier: 0 },
-  { text: "REST APIs", categoryIndex: 4, sizeTier: 1 },
-  // Band 6 (3 short)
-  { text: "Node.js", categoryIndex: 0, sizeTier: 0 },
-  { text: "-38% COST", categoryIndex: 1, sizeTier: 2, isMetric: true },
-  { text: "NestJS", categoryIndex: 0, sizeTier: 1 },
-  // Band 7 (2 long)
-  { text: "Python", categoryIndex: 0, sizeTier: 1 },
-  { text: "Terraform", categoryIndex: 0, sizeTier: 2 },
+const CURATED_COLUMN_ITEMS: readonly CuratedColSpec[] = [
+  // Row 0
+  { text: "React", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.215, pocketY: 0.85 },
+  { text: "42MS P99", categoryIndex: 1, sizeTier: 2, isMetric: true, col: 1, slotV: 0.2, pocketY: 0.87 },
+  { text: "AWS", categoryIndex: 0, sizeTier: 1, col: 2, slotV: 0.22, pocketY: 0.84 },
+  // Row 1
+  { text: "TypeScript", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.335, pocketY: 0.48 },
+  { text: "Go", categoryIndex: 0, sizeTier: 2, col: 1, slotV: 0.32, pocketY: 0.48 },
+  { text: "GraphQL", categoryIndex: 0, sizeTier: 1, col: 2, slotV: 0.335, pocketY: 0.47 },
+  // Row 2
+  { text: "Docker", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.45, pocketY: 0.12 },
+  { text: "CI/CD", categoryIndex: 4, sizeTier: 1, col: 1, slotV: 0.44, pocketY: 0.1 },
+  { text: "PostgreSQL", categoryIndex: 0, sizeTier: 0, col: 2, slotV: 0.45, pocketY: 0.1 },
+  // Row 3
+  { text: "Next.js", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.575, pocketY: -0.25 },
+  { text: "Redis", categoryIndex: 0, sizeTier: 1, col: 1, slotV: 0.585, pocketY: -0.42 },
+  { text: "10M REQ/DAY", categoryIndex: 1, sizeTier: 2, isMetric: true, col: 2, slotV: 0.575, pocketY: -0.26 },
+  // Row 4
+  { text: "Kubernetes", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.685, pocketY: -0.61 },
+  { text: "-38% COST", categoryIndex: 1, sizeTier: 2, isMetric: true, col: 1, slotV: 0.71, pocketY: -0.84 },
+  { text: "REST APIs", categoryIndex: 4, sizeTier: 1, col: 2, slotV: 0.69, pocketY: -0.62 },
+  // Row 5
+  { text: "Node.js", categoryIndex: 0, sizeTier: 0, col: 0, slotV: 0.79, pocketY: -0.98 },
+  { text: "NestJS", categoryIndex: 0, sizeTier: 1, col: 1, slotV: 0.835, pocketY: -1.3 },
+  { text: "TypeORM", categoryIndex: 0, sizeTier: 2, col: 2, slotV: 0.795, pocketY: -0.99 },
+  // Row 6
+  { text: "Python", categoryIndex: 0, sizeTier: 1, col: 0, slotV: 0.89, pocketY: -1.36 },
+  { text: "Terraform", categoryIndex: 0, sizeTier: 2, col: 2, slotV: 0.895, pocketY: -1.37 },
 ];
 
-const BAND_X_LANES: ReadonlyArray<readonly number[]> = [
-  [-0.96, 0.02, 0.98],
-  [-0.64, 0.68],
-  [-1.0, 0.0, 1.0],
-  [-0.62, 0.66],
-  [-0.98, 0.02, 0.98],
-  [-0.64, 0.68],
-  [-0.96, 0.0, 0.98],
-  [-0.58, 0.64],
-];
+export const KEYWORD_SPECS: readonly KeywordSpec[] = CURATED_COLUMN_ITEMS.map(
+  (item, idx) => {
+    const slotU = item.col === 0 ? 0.21 : item.col === 1 ? 0.5 : 0.79;
+    const pocketX = item.col === 0 ? -0.95 : item.col === 1 ? 0.0 : 0.95;
+    const scale = getWordTierScale(item.sizeTier);
+    const chipWidthNorm = Math.min(
+      0.24,
+      Math.max(0.08, item.text.length * 0.018 * scale),
+    );
+    return {
+      id: idx,
+      text: item.text,
+      categoryIndex: item.categoryIndex,
+      sizeTier: item.sizeTier,
+      isMetric: Boolean(item.isMetric),
+      slotU,
+      slotV: item.slotV,
+      pocketX,
+      pocketY: item.pocketY,
+      chipWidthNorm,
+      bandIndex: Math.floor(idx / 3),
+    };
+  },
+);
 
-const BAND_V_CENTERS = [0.14, 0.22, 0.30, 0.38, 0.46, 0.54, 0.72, 0.83] as const;
-const BAND_Y_POCKETS = [1.62, 1.26, 0.9, 0.54, 0.18, -0.18, -0.78, -1.24] as const;
-
-export const KEYWORD_SPECS: readonly KeywordSpec[] = (() => {
-  const specs: KeywordSpec[] = [];
-  let tokenIdx = 0;
-
-  for (
-    let band = 0;
-    band < BAND_X_LANES.length && tokenIdx < CURATED_TOKENS.length;
-    band++
-  ) {
-    const xs = BAND_X_LANES[band];
-    const vBand = BAND_V_CENTERS[band];
-    const yWorldBand = BAND_Y_POCKETS[band];
-
-    for (
-      let col = 0;
-      col < xs.length && tokenIdx < CURATED_TOKENS.length;
-      col++
-    ) {
-      const token = CURATED_TOKENS[tokenIdx];
-      const slotU = 0.5 + xs[col] * 0.32;
-      const slotV =
-        vBand + (col === 1 && xs.length === 3 ? -0.028 : col * 0.01);
-      const scale = getWordTierScale(token.sizeTier);
-      const chipWidthNorm = Math.min(
-        0.24,
-        Math.max(0.08, token.text.length * 0.018 * scale),
-      );
-
-      specs.push({
-        id: tokenIdx,
-        text: token.text,
-        categoryIndex: token.categoryIndex,
-        sizeTier: token.sizeTier,
-        isMetric: Boolean(token.isMetric),
-        slotU,
-        slotV,
-        pocketX: xs[col] * 1.12,
-        pocketY:
-          yWorldBand +
-          (col === 1 && xs.length === 3 ? 0.05 : col === 0 ? -0.01 : 0.01),
-        chipWidthNorm,
-        bandIndex: band,
-      });
-      tokenIdx += 1;
-    }
-  }
-
-  return specs;
-})();
-
-/** Extra resume detail bars that lift as small InstancedMesh gold ticks instead of text. */
+/** Extra resume detail bars (strictly below header v >= 0.215) that lift as InstancedMesh gold ticks. */
 export const TICK_SPECS: readonly TickSlotSpec[] = Array.from(
   { length: 28 },
   (_, index) => {
     const row = Math.floor(index / 4);
     const col = index % 4;
-    const slotU = 0.14 + col * 0.235 + (row % 2 === 0 ? 0.02 : -0.01);
-    const slotV = 0.18 + row * 0.094;
+    const slotU = 0.16 + col * 0.22 + (row % 2 === 0 ? 0.015 : -0.01);
+    const slotV = 0.245 + row * 0.09;
     const categoryIndex = index % ATS_CATEGORIES.length;
-    const widthNorm = 0.08 + ((index * 13) % 5) * 0.014;
+    const widthNorm = 0.075 + ((index * 13) % 5) * 0.013;
     return {
       id: index,
       categoryIndex,

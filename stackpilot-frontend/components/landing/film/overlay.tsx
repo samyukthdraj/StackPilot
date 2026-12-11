@@ -10,8 +10,13 @@ const HEADLINE_WORDS = HEADLINE_TEXT.split(" ");
 
 export interface FilmOverlayElements {
   hero: HTMLDivElement | null;
+  scrollCue: HTMLDivElement | null;
   ch01: HTMLDivElement | null;
   ch02: HTMLDivElement | null;
+  ch03: HTMLDivElement | null;
+  hall01: HTMLDivElement | null;
+  hall02: HTMLDivElement | null;
+  hall03: HTMLDivElement | null;
 }
 
 interface FilmOverlayProps {
@@ -31,17 +36,36 @@ export function FilmOverlay({
 }: FilmOverlayProps) {
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const heroElRef = useRef<HTMLDivElement>(null);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
   const ch01ElRef = useRef<HTMLDivElement>(null);
   const ch02ElRef = useRef<HTMLDivElement>(null);
+  const ch03ElRef = useRef<HTMLDivElement>(null);
+  const hall01ElRef = useRef<HTMLDivElement>(null);
+  const hall02ElRef = useRef<HTMLDivElement>(null);
+  const hall03ElRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     onRegisterElements({
       hero: heroElRef.current,
+      scrollCue: scrollCueRef.current,
       ch01: ch01ElRef.current,
       ch02: ch02ElRef.current,
+      ch03: ch03ElRef.current,
+      hall01: hall01ElRef.current,
+      hall02: hall02ElRef.current,
+      hall03: hall03ElRef.current,
     });
     return () => {
-      onRegisterElements({ hero: null, ch01: null, ch02: null });
+      onRegisterElements({
+        hero: null,
+        scrollCue: null,
+        ch01: null,
+        ch02: null,
+        ch03: null,
+        hall01: null,
+        hall02: null,
+        hall03: null,
+      });
     };
   }, [onRegisterElements]);
 
@@ -153,6 +177,14 @@ export function FilmOverlay({
         </div>
       </div>
 
+      {/* Hero Scroll Cue (fades out cleanly by p = 0.02) */}
+      <div ref={scrollCueRef} className="film-scroll-cue" aria-hidden="true">
+        <span className="film-scroll-cue-label">SCROLL</span>
+        <span className="film-scroll-cue-track">
+          <span className="film-scroll-cue-runner" />
+        </span>
+      </div>
+
       {/* S1: Parse / Lift Chapter HUD (aria-hidden; FeaturesIndex provides single SR copy) */}
       <div
         ref={ch01ElRef}
@@ -169,7 +201,7 @@ export function FilmOverlay({
         </p>
       </div>
 
-      {/* S2: Score Columns Chapter HUD (aria-hidden; FeaturesIndex provides single SR copy) */}
+      {/* S2: Score Columns Chapter HUD */}
       <div
         ref={ch02ElRef}
         className="film-chapter-panel"
@@ -182,6 +214,70 @@ export function FilmOverlay({
         <p className="film-chapter-body">
           Every keyword settles into weighted columns: skills 40%, projects
           20%, experience 15%, structure 10%, keywords 10%, and action verbs 5%.
+        </p>
+      </div>
+
+      {/* S3: Match Wall Chapter HUD */}
+      <div
+        ref={ch03ElRef}
+        className="film-chapter-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">03</span>
+        <p className="film-chapter-eyebrow">MATCH</p>
+        <p className="film-chapter-title">Your signal reads live roles</p>
+        <p className="film-chapter-body">
+          Each listing scores your weighted profile by experience 50%, skills
+          30%, keywords 15%, and recency 5%, opening the strongest fit.
+        </p>
+      </div>
+
+      {/* S5 Hall Station 1: Optimize */}
+      <div
+        ref={hall01ElRef}
+        className="film-chapter-panel is-hall-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">01</span>
+        <p className="film-chapter-eyebrow">OPTIMIZE</p>
+        <p className="film-chapter-title">Six-signal ATS breakdown</p>
+        <p className="film-chapter-body">
+          See deterministic scores across skills, projects, experience,
+          structure, keyword density, and action verbs with concrete edits.
+        </p>
+      </div>
+
+      {/* S5 Hall Station 2: Match */}
+      <div
+        ref={hall02ElRef}
+        className="film-chapter-panel is-hall-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">02</span>
+        <p className="film-chapter-eyebrow">MATCH</p>
+        <p className="film-chapter-title">Ranked across real weights</p>
+        <p className="film-chapter-body">
+          Roles from indexed job feeds score against your profile: experience
+          50%, skills 30%, keywords 15%, and recency 5%.
+        </p>
+      </div>
+
+      {/* S5 Hall Station 3: Accelerate */}
+      <div
+        ref={hall03ElRef}
+        className="film-chapter-panel is-hall-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">03</span>
+        <p className="film-chapter-eyebrow">ACCELERATE</p>
+        <p className="film-chapter-title">Close gaps and track status</p>
+        <p className="film-chapter-body">
+          Spot missing skills immediately and organize applications cleanly
+          through Saved, Pending, and Applied statuses.
         </p>
       </div>
     </div>

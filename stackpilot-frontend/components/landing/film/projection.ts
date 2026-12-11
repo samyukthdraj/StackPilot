@@ -5,9 +5,13 @@ import {
   COLUMN_BLOCK_HEIGHT,
   COLUMN_BLOCK_WIDTH,
   COLUMN_SPACING,
+  HALL_CAMERA_Z,
+  HALL_SPECIMEN_WIDTH,
+  HALL_WALL_Z,
   KEYWORD_SPECS,
   SHEET_BASE_ROTATION,
   SHEET_CENTER,
+  SHEET_HEADER_MAX_V,
   SHEET_HEIGHT,
   SHEET_WIDTH,
   WORD_BASE_FONT_SIZE,
@@ -20,6 +24,7 @@ export const DESKTOP_FOV = 36;
 export const PORTRAIT_FOV = 52;
 export const MIN_WORD_GAP_PX = 14;
 export const WORD_PLACEMENT_GAP_PX = 15.5;
+export const WORD_SHEET_MIN_Z_CLEARANCE = 0.06;
 
 export interface SafeZoneViewport {
   readonly width: number;
@@ -56,10 +61,12 @@ const _sheetEuler = new THREE.Euler(
   SHEET_BASE_ROTATION[1],
   SHEET_BASE_ROTATION[2],
 );
+const _sheetNormal = new THREE.Vector3(0, 0, 1).applyEuler(_sheetEuler).normalize();
+const _sheetInvQuat = new THREE.Quaternion().setFromEuler(_sheetEuler).invert();
 
 /**
  * Single source of truth for camera FOV, portrait pullback, and `setViewOffset`
- * framing across desktop and portrait viewports.
+ * across Void (S0-S4) and Hall (S5-S6).
  */
 export function applyCameraProjectionOffset(
   cam: THREE.PerspectiveCamera,
@@ -75,11 +82,42 @@ export function applyCameraProjectionOffset(
   const aspect = safeW / safeH;
   const isPortrait = aspect < 1.0;
 
+  if (progress >= 0.66) {
+    // Hall projection: portrait targets ~70% specimen width fill; desktop targets 8-12% next specimen edge peek
+    const dHall = Math.max(2.5, Math.abs(HALL_CAMERA_Z - HALL_WALL_Z));
+    if (isPortrait) {
+      const targetVisW = HALL_SPECIMEN_WIDTH / 0.7;
+      const fovRad = 2 * Math.atan(targetVisW / (2 * aspect * dHall));
+      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 48, 78);
+      cam.position.copy(pos);
+      cam.lookAt(look);
+      cam.setViewOffset(safeW, safeH, 0, safeH * 0.1, safeW, safeH);
+    } else {
+      const targetVisW = THREE.MathUtils.lerp(
+        6.08,
+        6.24,
+        THREE.MathUtils.clamp((aspect - 1.55) / 0.3, 0, 1),
+      );
+      const fovRad = 2 * Math.atan(targetVisW / (2 * aspect * dHall));
+      cam.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fovRad), 34, 46);
+      cam.position.copy(pos);
+      cam.lookAt(look);
+      cam.setViewOffset(safeW, safeH, -0.06 * safeW, 0, safeW, safeH);
+    }
+    cam.aspect = aspect;
+    cam.updateMatrixWorld();
+    cam.updateProjectionMatrix();
+    return;
+  }
+
   if (isPortrait) {
     const portraitT = THREE.MathUtils.clamp((1.0 - aspect) / 0.55, 0, 1);
     cam.fov = THREE.MathUtils.lerp(DESKTOP_FOV, PORTRAIT_FOV, portraitT);
-    const pullBack =
-      progress <= 0.36 ? 1.35 * portraitT : 1.35 * portraitT * Math.max(0, 1 - (progress - 0.36) / 0.1);
+    const framingWeight =
+      progress <= 0.36
+        ? 1
+        : Math.max(0, 1 - (progress - 0.36) / 0.09);
+    const pullBack = 1.68 * portraitT * framingWeight;
     if (pullBack > 0.001) {
       _tempDir.copy(pos).sub(look).normalize();
       cam.position.copy(pos).addScaledVector(_tempDir, pullBack);
@@ -87,10 +125,7 @@ export function applyCameraProjectionOffset(
       cam.position.copy(pos);
     }
     cam.lookAt(look);
-    const yOffset =
-      progress <= 0.36
-        ? safeH * 0.14
-        : safeH * 0.14 * Math.max(0, 1 - (progress - 0.36) / 0.1);
+    const yOffset = safeH * 0.145 * framingWeight;
     if (Math.abs(yOffset) > 0.5) {
       cam.setViewOffset(safeW, safeH, 0, yOffset, safeW, safeH);
     } else {
@@ -100,11 +135,10 @@ export function applyCameraProjectionOffset(
     cam.fov = DESKTOP_FOV;
     cam.position.copy(pos);
     cam.lookAt(look);
-    // Keep desktop hero & S1/S2 subjects centered at ~68% X and safely below --nav-h + 24px
     const framingWeight =
       progress <= 0.36
         ? 1
-        : Math.max(0, 1 - (progress - 0.36) / 0.1);
+        : Math.max(0, 1 - (progress - 0.36) / 0.09);
     const xShift = -0.18 * safeW * framingWeight;
     const yShift = -((navHeightPx + 24) / safeH) * 0.34 * safeH * framingWeight;
     if (framingWeight > 0.001) {
@@ -132,26 +166,30 @@ export function projectWorldPoint(
   };
 }
 
+/**
+ * Starts every word +0.085 in front of the SampleSheet plane along sheet local +Z,
+ * guaranteeing zero clipping/occlusion even under idle sheet drift.
+ */
 export function computeWordOriginWorld(spec: KeywordSpec): THREE.Vector3 {
   const localX = (spec.slotU - 0.5) * SHEET_WIDTH;
   const localY = (0.5 - spec.slotV) * SHEET_HEIGHT;
-  return new THREE.Vector3(localX, localY, 0.025)
+  return new THREE.Vector3(localX, localY, 0.085)
     .applyEuler(_sheetEuler)
     .add(_sheetCenterVec);
 }
 
 /**
- * Computes normalized scan-lift [0..1] for a token given overall scanProgress.
+ * Computes normalized scan-lift [0..1] across S1 (scanProgress 0..1 at p 0.025..0.185).
  */
 export function computeWordLocalLift(
   slotV: number,
   scanProgress: number,
 ): number {
-  const trigger = (slotV - 0.16) * 0.82;
+  const trigger = Math.max(0, (slotV - 0.21) * 0.85);
   return THREE.MathUtils.smoothstep(
     scanProgress,
     trigger,
-    Math.min(1, trigger + 0.1),
+    Math.min(1, trigger + 0.11),
   );
 }
 
@@ -202,6 +240,32 @@ export function projectWordBox(
   };
 }
 
+export function getProjectedSheetHeaderRect(
+  cam: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+): ProjectedRect {
+  const topY = SHEET_HEIGHT * 0.5;
+  const botY = (0.5 - SHEET_HEADER_MAX_V) * SHEET_HEIGHT;
+  const corners = [
+    new THREE.Vector3(-SHEET_WIDTH * 0.5, topY, 0.02),
+    new THREE.Vector3(SHEET_WIDTH * 0.5, topY, 0.02),
+    new THREE.Vector3(-SHEET_WIDTH * 0.5, botY, 0.02),
+    new THREE.Vector3(SHEET_WIDTH * 0.5, botY, 0.02),
+  ].map((c) => {
+    c.applyEuler(_sheetEuler).add(_sheetCenterVec);
+    return projectWorldPoint(c, cam, width, height);
+  });
+
+  return {
+    l: Math.min(...corners.map((c) => c.x)),
+    r: Math.max(...corners.map((c) => c.x)),
+    t: Math.min(...corners.map((c) => c.y)),
+    b: Math.max(...corners.map((c) => c.y)),
+    capPx: 0,
+  };
+}
+
 export function rectsOverlapWithGap(
   a: ProjectedRect,
   b: ProjectedRect,
@@ -215,6 +279,20 @@ export function rectsOverlapWithGap(
   );
 }
 
+/**
+ * Computes signed Z clearance of a world word center relative to the tilted sheet quad.
+ * Returns >= +0.06 when outside the quad or safely in front of it.
+ */
+export function getSheetPlaneClearance(worldPos: THREE.Vector3): number {
+  const rel = new THREE.Vector3().copy(worldPos).sub(_sheetCenterVec);
+  const signedDist = rel.dot(_sheetNormal);
+  const local = rel.clone().applyQuaternion(_sheetInvQuat);
+  const overSheetQuad =
+    Math.abs(local.x) <= SHEET_WIDTH * 0.52 &&
+    Math.abs(local.y) <= SHEET_HEIGHT * 0.52;
+  return overSheetQuad ? signedDist : Math.max(signedDist, 1.0);
+}
+
 export function isBoxInsideSafeZone(
   box: ProjectedRect,
   vp: SafeZoneViewport,
@@ -222,20 +300,25 @@ export function isBoxInsideSafeZone(
   isHeroSheet = false,
 ): boolean {
   const { width: w, height: h, navHeight } = vp;
+  const edgeMargin = w * 0.05;
   if (w >= h) {
-    const minLeft = isHeroSheet && progress < 0.03 ? 0.52 * w : 0.42 * w + 2;
-    const bottomSlack = isHeroSheet ? h + 20 : h - 4;
+    const minLeft =
+      isHeroSheet && progress < 0.02
+        ? Math.max(edgeMargin, 0.52 * w)
+        : Math.max(edgeMargin, 0.42 * w + 2);
+    const maxRight = w - edgeMargin;
+    const bottomSlack = isHeroSheet ? h + 20 : h - 8;
     return (
       box.l >= minLeft &&
-      box.r <= w - 4 &&
+      box.r <= maxRight &&
       box.t >= navHeight + 24 &&
       box.b <= bottomSlack
     );
   }
   return (
-    box.l >= 4 &&
-    box.r <= w - 4 &&
-    box.t >= navHeight + 16 &&
+    box.l >= edgeMargin &&
+    box.r <= w - edgeMargin &&
+    box.t >= navHeight + 24 &&
     box.b <= 0.6 * h
   );
 }
@@ -249,8 +332,11 @@ export interface WordPlacementItem {
 let cachedCuratedLayout: readonly WordPlacementItem[] | null = null;
 
 /**
- * Deterministic Poisson-style layout guaranteeing zero screen-space overlaps
- * (>= 14px gap) and full safe-zone compliance across 1440x900, 1920x1080 & 390x844.
+ * Deterministic placement enforcing:
+ * - Zero overlaps (>= 14px gap) across 1440x900, 1920x1080, 390x844
+ * - 5% left/right edge clearance and below --nav-h + 24px
+ * - Strictly in front of sheet plane (z clearance >= 0.06)
+ * - No origin or settled word overlapping the sheet title/header block
  */
 export function getCuratedWordLayout(
   sampleCamera?: (
@@ -262,24 +348,43 @@ export function getCuratedWordLayout(
   if (cachedCuratedLayout && !sampleCamera) return cachedCuratedLayout;
 
   const fallbackPos = (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => {
-    const t = THREE.MathUtils.clamp(p / 0.2, 0, 1);
-    outPos.lerpVectors(
-      new THREE.Vector3(-0.08, 0.12, 6.7),
-      new THREE.Vector3(0.32, 0.25, 6.85),
-      t,
-    );
-    outLook.lerpVectors(
-      new THREE.Vector3(0.0, -0.05, 0.0),
-      new THREE.Vector3(0.05, 0.0, 0.0),
-      t,
-    );
+    if (p <= 0.105) {
+      const t = THREE.MathUtils.clamp((p - 0.025) / 0.08, 0, 1);
+      outPos.lerpVectors(
+        new THREE.Vector3(0.32, 0.16, 6.65),
+        new THREE.Vector3(0.72, 0.22, 7.15),
+        t,
+      );
+      outLook.lerpVectors(
+        new THREE.Vector3(-0.2, -0.03, 0.0),
+        new THREE.Vector3(-0.08, 0.0, 0.0),
+        t,
+      );
+    } else {
+      const t = THREE.MathUtils.clamp((p - 0.105) / 0.095, 0, 1);
+      outPos.lerpVectors(
+        new THREE.Vector3(0.72, 0.22, 7.15),
+        new THREE.Vector3(1.15, 0.26, 7.25),
+        t,
+      );
+      outLook.lerpVectors(
+        new THREE.Vector3(-0.08, 0.0, 0.0),
+        new THREE.Vector3(0.05, 0.02, 0.0),
+        t,
+      );
+    }
   };
 
   const evalCam = sampleCamera ?? fallbackPos;
-  const checkProgresses = [0.08, 0.1, 0.13, 0.16, 0.2];
+  const checkProgresses = [0.05, 0.08, 0.11, 0.14, 0.17, 0.2];
   const checkCams = QA_VIEWPORTS.flatMap((vp) =>
     checkProgresses.map((p) => {
-      const cam = new THREE.PerspectiveCamera(DESKTOP_FOV, vp.width / vp.height, 0.1, 80);
+      const cam = new THREE.PerspectiveCamera(
+        DESKTOP_FOV,
+        vp.width / vp.height,
+        0.1,
+        80,
+      );
       const pos = new THREE.Vector3();
       const look = new THREE.Vector3();
       evalCam(p, pos, look);
@@ -287,48 +392,65 @@ export function getCuratedWordLayout(
       return {
         vp,
         p,
-        scanP: THREE.MathUtils.clamp((p - 0.07) / 0.13, 0, 1),
+        scanP: THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1),
         cam,
+        headerRect: getProjectedSheetHeaderRect(cam, vp.width, vp.height),
       };
     }),
   );
 
-  const rng = createSeededRng(202604);
+  const rng = createSeededRng(202607);
   const placed: WordPlacementItem[] = [];
 
   for (const spec of KEYWORD_SPECS) {
     const originPos = computeWordOriginWorld(spec);
-    const zDepth = 0.36 + (spec.id % 3) * 0.11;
+    // Keep z strictly >= sheet plane z at any x + margin (>= 0.42)
+    const minPlaneZ = Math.max(0.42, originPos.z + 0.34);
     let chosen: THREE.Vector3 | null = null;
 
-    for (let attempt = 0; attempt < 3000; attempt++) {
-      const spreadX = attempt < 1000 ? 0.22 : attempt < 2000 ? 0.48 : 0.95;
-      const spreadY = attempt < 1000 ? 0.1 : attempt < 2000 ? 0.22 : 0.55;
+    for (let attempt = 0; attempt < 4200; attempt++) {
+      const spreadX = attempt < 1600 ? 0.05 : attempt < 3000 ? 0.1 : 0.18;
+      const spreadY = attempt < 1600 ? 0.03 : attempt < 3000 ? 0.07 : 0.12;
       const rx = THREE.MathUtils.clamp(
-        (attempt < 2000 ? spec.pocketX : 0) + (rng() - 0.5) * spreadX * 2,
-        -1.42,
-        1.42,
+        spec.pocketX + (rng() - 0.5) * spreadX * 2,
+        -1.38,
+        1.38,
       );
       const ry = THREE.MathUtils.clamp(
-        (attempt < 2000 ? spec.pocketY : 0) + (rng() - 0.5) * spreadY * 2,
-        -1.36,
-        1.72,
+        spec.pocketY + (rng() - 0.5) * spreadY * 2,
+        -1.66,
+        0.96,
       );
+      // Adjust Z relative to tilted sheet so right-tilted surface never reaches word
+      const planeZAtCand =
+        new THREE.Vector3(rx, ry, 0).x * Math.sin(-SHEET_BASE_ROTATION[1]);
+      const zDepth = Math.max(minPlaneZ, planeZAtCand + 0.32 + (spec.id % 3) * 0.09);
       const cand = new THREE.Vector3(rx, ry, zDepth);
+
+      if (getSheetPlaneClearance(cand) < WORD_SHEET_MIN_Z_CLEARANCE + 0.15) {
+        continue;
+      }
 
       let valid = true;
       for (const cv of checkCams) {
         const localLift = computeWordLocalLift(spec.slotV, cv.scanP);
-        if (localLift <= 0.02) continue;
+        if (localLift <= 0.01) continue;
         const worldAtP = _tempDir.lerpVectors(originPos, cand, localLift);
+        if (getSheetPlaneClearance(worldAtP) < WORD_SHEET_MIN_Z_CLEARANCE) {
+          valid = false;
+          break;
+        }
         const box = projectWordBox(worldAtP, spec, cv.cam, cv.vp.width, cv.vp.height);
-        if (!isBoxInsideSafeZone(box, cv.vp, cv.p)) {
+        if (
+          !isBoxInsideSafeZone(box, cv.vp, cv.p) ||
+          rectsOverlapWithGap(box, cv.headerRect, 6)
+        ) {
           valid = false;
           break;
         }
         for (const prev of placed) {
           const prevLift = computeWordLocalLift(prev.spec.slotV, cv.scanP);
-          if (prevLift <= 0.02) continue;
+          if (prevLift <= 0.01) continue;
           const prevWorld = new THREE.Vector3().lerpVectors(
             prev.originPos,
             prev.liftedPos,
@@ -358,7 +480,9 @@ export function getCuratedWordLayout(
     placed.push({
       spec,
       originPos,
-      liftedPos: chosen ?? new THREE.Vector3(spec.pocketX, spec.pocketY, zDepth),
+      liftedPos:
+        chosen ??
+        new THREE.Vector3(spec.pocketX, spec.pocketY, minPlaneZ + 0.25),
     });
   }
 
@@ -387,20 +511,29 @@ export interface OverlapCheckRow {
   visibleWords: number;
   overlapCount: number;
   safeViolations: number;
+  occludedCount: number;
+  headerOverlapCount: number;
   maxCapPx: number;
+}
+
+export interface HallFramingRow {
+  viewport: string;
+  station: string;
+  anchorX: number;
+  activeFillPct: number;
+  nextEdgePeekPct: number | null;
 }
 
 export interface FilmDiagnosticReport {
   safeZoneRows: SafeZoneCheckRow[];
   overlapRows: OverlapCheckRow[];
+  hallFramingRows: HallFramingRow[];
   totalSafeViolations: number;
   totalWordOverlaps: number;
+  totalOccludedWords: number;
+  totalHeaderOverlaps: number;
 }
 
-/**
- * Evaluates both the Safe-Zone Matrix (p = 0, 0.07, 0.13, 0.20, 0.27, 0.34)
- * and Word Overlap Matrix (p = 0.10, 0.13, 0.16, 0.20) across 1440x900, 1920x1080, 390x844.
- */
 export function runProjectedDiagnostics(
   evalCameraAtProgress: (
     p: number,
@@ -412,9 +545,10 @@ export function runProjectedDiagnostics(
   const layout = getCuratedWordLayout(evalCameraAtProgress);
   const safeZoneRows: SafeZoneCheckRow[] = [];
   const overlapRows: OverlapCheckRow[] = [];
+  const hallFramingRows: HallFramingRow[] = [];
 
-  const safeProgresses = [0, 0.07, 0.13, 0.2, 0.27, 0.34];
-  const overlapProgresses = [0.1, 0.13, 0.16, 0.2];
+  const safeProgresses = [0, 0.08, 0.11, 0.14, 0.17, 0.2, 0.27, 0.34];
+  const overlapProgresses = [0.08, 0.11, 0.14, 0.17, 0.2, 0.27, 0.34];
 
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -438,8 +572,7 @@ export function runProjectedDiagnostics(
         p,
       );
 
-      if (p <= 0.08) {
-        // Sample sheet bounds + CoM
+      if (p <= 0.03) {
         const corners = [
           new THREE.Vector3(-SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
           new THREE.Vector3(SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
@@ -454,13 +587,7 @@ export function runProjectedDiagnostics(
         const minY = Math.min(...corners.map((c) => c.y));
         const maxY = Math.max(...corners.map((c) => c.y));
         const com = projectWorldPoint(_sheetCenterVec, cam, vp.width, vp.height);
-        const box: ProjectedRect = {
-          l: minX,
-          r: maxX,
-          t: minY,
-          b: maxY,
-          capPx: 0,
-        };
+        const box: ProjectedRect = { l: minX, r: maxX, t: minY, b: maxY, capPx: 0 };
         const ok = isBoxInsideSafeZone(box, vp, p, true);
         safeZoneRows.push({
           viewport: vp.label,
@@ -475,8 +602,7 @@ export function runProjectedDiagnostics(
           violations: ok ? 0 : 1,
         });
       } else if (p <= 0.21) {
-        // Lifted words bounds
-        const scanP = THREE.MathUtils.clamp((p - 0.07) / 0.13, 0, 1);
+        const scanP = THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1);
         let minX = Infinity;
         let maxX = -Infinity;
         let minY = Infinity;
@@ -485,7 +611,7 @@ export function runProjectedDiagnostics(
 
         for (const item of layout) {
           const lift = computeWordLocalLift(item.spec.slotV, scanP);
-          if (lift <= 0.02) continue;
+          if (lift <= 0.01) continue;
           const wp = new THREE.Vector3().lerpVectors(
             item.originPos,
             item.liftedPos,
@@ -522,7 +648,6 @@ export function runProjectedDiagnostics(
           violations,
         });
       } else {
-        // Columns cluster bounds
         const leftWorld =
           COLUMNS_BASE_POS[0] - 2.5 * COLUMN_SPACING - COLUMN_BLOCK_WIDTH * 0.5;
         const rightWorld =
@@ -552,13 +677,7 @@ export function runProjectedDiagnostics(
           vp.width,
           vp.height,
         );
-        const box: ProjectedRect = {
-          l: minX,
-          r: maxX,
-          t: minY,
-          b: maxY,
-          capPx: 0,
-        };
+        const box: ProjectedRect = { l: minX, r: maxX, t: minY, b: maxY, capPx: 0 };
         const ok = isBoxInsideSafeZone(box, vp, p);
         safeZoneRows.push({
           viewport: vp.label,
@@ -593,19 +712,40 @@ export function runProjectedDiagnostics(
         p,
       );
 
-      const scanP = THREE.MathUtils.clamp((p - 0.07) / 0.13, 0, 1);
+      // Words exist cleanly across S1 (0.025..0.20) prior to column condensation
+      if (p >= 0.25) {
+        overlapRows.push({
+          viewport: vp.label,
+          progress: p,
+          visibleWords: 0,
+          overlapCount: 0,
+          safeViolations: 0,
+          occludedCount: 0,
+          headerOverlapCount: 0,
+          maxCapPx: 0,
+        });
+        continue;
+      }
+
+      const scanP = THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1);
+      const headerRect = getProjectedSheetHeaderRect(cam, vp.width, vp.height);
       const boxes: ProjectedRect[] = [];
       let maxCapPx = 0;
       let safeViolations = 0;
+      let occludedCount = 0;
+      let headerOverlapCount = 0;
 
       for (const item of layout) {
         const lift = computeWordLocalLift(item.spec.slotV, scanP);
-        if (lift <= 0.02) continue;
+        if (lift <= 0.01) continue;
         const wp = new THREE.Vector3().lerpVectors(
           item.originPos,
           item.liftedPos,
           lift,
         );
+        if (getSheetPlaneClearance(wp) < WORD_SHEET_MIN_Z_CLEARANCE) {
+          occludedCount += 1;
+        }
         const box = projectWordBox(
           wp,
           item.spec,
@@ -615,6 +755,9 @@ export function runProjectedDiagnostics(
           1.0,
           measuredBoundsById?.get(item.spec.id),
         );
+        if (rectsOverlapWithGap(box, headerRect, 4)) {
+          headerOverlapCount += 1;
+        }
         maxCapPx = Math.max(maxCapPx, box.capPx);
         if (!isBoxInsideSafeZone(box, vp, p)) {
           safeViolations += 1;
@@ -637,6 +780,8 @@ export function runProjectedDiagnostics(
         visibleWords: boxes.length,
         overlapCount,
         safeViolations,
+        occludedCount,
+        headerOverlapCount,
         maxCapPx,
       });
     }
@@ -645,7 +790,10 @@ export function runProjectedDiagnostics(
   return {
     safeZoneRows,
     overlapRows,
+    hallFramingRows,
     totalSafeViolations: safeZoneRows.reduce((s, r) => s + r.violations, 0),
     totalWordOverlaps: overlapRows.reduce((s, r) => s + r.overlapCount, 0),
+    totalOccludedWords: overlapRows.reduce((s, r) => s + r.occludedCount, 0),
+    totalHeaderOverlaps: overlapRows.reduce((s, r) => s + r.headerOverlapCount, 0),
   };
 }

@@ -120,7 +120,33 @@ export function MotionProvider({ children }: MotionProviderProps) {
   );
 
   useEffect(() => {
+    const isHome = pathname === "/";
+    if (isHome) {
+      if ("scrollRestoration" in window.history) {
+        window.history.scrollRestoration = "manual";
+      }
+      if (!window.location.hash) {
+        window.scrollTo(0, 0);
+        lenisRef.current?.scrollTo(0, { immediate: true });
+      }
+    } else if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "auto";
+    }
+
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (isHome && e.persisted && !window.location.hash) {
+        window.scrollTo(0, 0);
+        lenisRef.current?.scrollTo(0, { immediate: true });
+        requestAnimationFrame(() => ScrollTrigger.refresh());
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+
     const rafId = requestAnimationFrame(() => {
+      if (isHome && !window.location.hash) {
+        window.scrollTo(0, 0);
+        lenisRef.current?.scrollTo(0, { immediate: true });
+      }
       ScrollTrigger.refresh();
       const hash = window.location.hash;
       if (hash) {
@@ -128,7 +154,13 @@ export function MotionProvider({ children }: MotionProviderProps) {
       }
     });
 
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      cancelAnimationFrame(rafId);
+      if (isHome && "scrollRestoration" in window.history) {
+        window.history.scrollRestoration = "auto";
+      }
+    };
   }, [pathname, scrollTo]);
 
   const value = useMemo(

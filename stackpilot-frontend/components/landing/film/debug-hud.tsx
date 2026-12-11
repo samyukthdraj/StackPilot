@@ -82,16 +82,20 @@ export function FilmDebugHud({
     const { curvePath, evaluateLookAt, waypointMap } = path;
     return runProjectedDiagnostics((p, outPos, outLook) => {
       let u = 0;
-      if (p <= 0.13) {
-        u = (p / 0.13) * waypointMap.lift.u;
-      } else if (p <= 0.2) {
+      if (p <= 0.025) {
+        u = (p / 0.025) * waypointMap.heroEnd.u;
+      } else if (p <= 0.105) {
+        u =
+          waypointMap.heroEnd.u +
+          ((p - 0.025) / 0.08) * (waypointMap.lift.u - waypointMap.heroEnd.u);
+      } else if (p <= 0.185) {
         u =
           waypointMap.lift.u +
-          ((p - 0.13) / 0.07) * (waypointMap.liftEnd.u - waypointMap.lift.u);
+          ((p - 0.105) / 0.08) * (waypointMap.liftEnd.u - waypointMap.lift.u);
       } else if (p <= 0.27) {
         u =
           waypointMap.liftEnd.u +
-          ((p - 0.2) / 0.07) * (waypointMap.score.u - waypointMap.liftEnd.u);
+          ((p - 0.185) / 0.085) * (waypointMap.score.u - waypointMap.liftEnd.u);
       } else {
         u =
           waypointMap.score.u +

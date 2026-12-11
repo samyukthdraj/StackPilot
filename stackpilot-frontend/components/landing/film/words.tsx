@@ -145,26 +145,40 @@ function WordMeshItem({
 
     group.scale.setScalar(scale);
     textObj.fillOpacity = opacity;
+    textObj.renderOrder = 6;
   });
 
   return (
     <group ref={groupRef} visible={false}>
       <Text
         ref={textRef}
+        renderOrder={6}
         font={traj.spec.isMetric ? PLAYFAIR_REGULAR_WOFF : PLAYFAIR_BOLD_WOFF}
         fontSize={WORD_BASE_FONT_SIZE}
         color={traj.spec.sizeTier === 0 ? PALETTE.highlight : PALETTE.gold}
         anchorX="center"
         anchorY="middle"
         letterSpacing={traj.spec.isMetric ? 0.08 : 0.01}
+        material-depthWrite={false}
         onSync={() => {
           const textObj = textRef.current;
-          const b = textObj?.textRenderInfo?.blockBounds;
-          if (b && onMeasureBounds) {
-            onMeasureBounds(traj.spec.id, {
-              halfW: Math.max(0.01, (b[2] - b[0]) * 0.5 * traj.tierScale),
-              halfH: Math.max(0.01, (b[3] - b[1]) * 0.5 * traj.tierScale),
-            });
+          if (textObj) {
+            textObj.renderOrder = 6;
+            const mat = textObj.material;
+            if (Array.isArray(mat)) {
+              mat.forEach((m) => {
+                m.depthWrite = false;
+              });
+            } else if (mat) {
+              mat.depthWrite = false;
+            }
+            const b = textObj.textRenderInfo?.blockBounds;
+            if (b && onMeasureBounds) {
+              onMeasureBounds(traj.spec.id, {
+                halfW: Math.max(0.01, (b[2] - b[0]) * 0.5 * traj.tierScale),
+                halfH: Math.max(0.01, (b[3] - b[1]) * 0.5 * traj.tierScale),
+              });
+            }
           }
           invalidate();
           onFirstSync();
@@ -242,14 +256,14 @@ export function FloatingWords({
     return TICK_SPECS.slice(0, tickCount).map((spec, idx) => {
       const localX = (spec.slotU - 0.5) * SHEET_WIDTH;
       const localY = (0.5 - spec.slotV) * SHEET_HEIGHT;
-      const originPos = new THREE.Vector3(localX, localY, 0.022)
+      const originPos = new THREE.Vector3(localX, localY, 0.065)
         .applyEuler(_sheetEuler)
         .add(_sheetCenterVec);
 
       const liftedPos = new THREE.Vector3(
-        THREE.MathUtils.clamp(originPos.x * 1.12 + (rng() - 0.5) * 0.18, -1.3, 1.3),
-        THREE.MathUtils.clamp(originPos.y + (rng() - 0.5) * 0.14, -1.25, 1.55),
-        0.18 + (idx % 3) * 0.05,
+        THREE.MathUtils.clamp(originPos.x * 1.12 + (rng() - 0.5) * 0.18, -1.25, 1.25),
+        THREE.MathUtils.clamp(originPos.y + (rng() - 0.5) * 0.14, -1.2, 0.9),
+        0.26 + (idx % 3) * 0.06,
       );
 
       const catIdx = spec.categoryIndex;
@@ -342,6 +356,7 @@ export function FloatingWords({
       <instancedMesh
         ref={tickMeshRef}
         args={[tickGeometry, undefined, tickTrajectories.length]}
+        renderOrder={4}
         visible={false}
         frustumCulled={false}
       >

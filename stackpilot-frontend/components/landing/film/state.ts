@@ -28,6 +28,7 @@ export interface FilmState {
   station2Progress: number;
   station3Progress: number;
   heroOverlayOpacity: number;
+  scrollCueOpacity: number;
   chapter01Opacity: number;
   chapter02Opacity: number;
   chapter03Opacity: number;
@@ -59,6 +60,7 @@ export function createDefaultState(): FilmState {
     station2Progress: 0,
     station3Progress: 0,
     heroOverlayOpacity: 1,
+    scrollCueOpacity: 1,
     chapter01Opacity: 0,
     chapter02Opacity: 0,
     chapter03Opacity: 0,
@@ -87,11 +89,11 @@ export function createSeededRng(seed: number): () => number {
 }
 
 export function getShotIdForProgress(p: number): ShotId {
-  if (p < 0.07) return "S0_HERO";
-  if (p < 0.2) return "S1_LIFT";
+  if (p < 0.025) return "S0_HERO";
+  if (p < 0.185) return "S1_LIFT";
   if (p < 0.34) return "S2_SCORE";
   if (p < 0.52) return "S3_MATCH";
-  if (p < 0.68) return "S4_DOOR";
+  if (p < 0.675) return "S4_DOOR";
   if (p < 0.96) return "S5_HALL";
   return "S6_EXIT";
 }

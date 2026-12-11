@@ -16,6 +16,7 @@ import {
   FILM_DAMP_LAMBDA,
   M1_MAX_PROGRESS,
   M1_WRAPPER_HEIGHT_SVH,
+  NAV_FLIP_PROGRESS,
   type QualityTier,
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
@@ -134,8 +135,13 @@ export function WordsMatterFilm({
   const lastDebugUiSyncRef = useRef(0);
   const overlayElementsRef = useRef<FilmOverlayElements>({
     hero: null,
+    scrollCue: null,
     ch01: null,
     ch02: null,
+    ch03: null,
+    hall01: null,
+    hall02: null,
+    hall03: null,
   });
 
   const { prefersReducedMotion, scrollTo } = useMotion();
@@ -175,7 +181,7 @@ export function WordsMatterFilm({
   );
   const [cameraPosSnapshot, setCameraPosSnapshot] = useState<
     readonly [number, number, number]
-  >([-0.08, 0.12, 6.7]);
+  >([-0.35, 0.1, 6.85]);
 
   const activeTier = tierOverride ?? caps.initialTier;
   const fallbackReason = prefersReducedMotion
@@ -208,18 +214,33 @@ export function WordsMatterFilm({
       const rootEl = document.documentElement;
       if (fallbackReason) {
         delete rootEl.dataset.filmActive;
-        delete rootEl.dataset.filmNavLocked;
-        window.dispatchEvent(new CustomEvent("film-nav-state"));
+        delete rootEl.dataset.filmNavForced;
+        delete rootEl.dataset.filmProgress;
+        window.dispatchEvent(
+          new CustomEvent("film-nav-state", { detail: { progress: 1 } }),
+        );
         return;
       }
       const wrapper = wrapperRef.current;
       const pastFilmBottom = wrapper
-        ? window.scrollY > wrapper.offsetTop + wrapper.offsetHeight - window.innerHeight + 20
+        ? window.scrollY >
+          wrapper.offsetTop + wrapper.offsetHeight - window.innerHeight + 20
         : false;
-      const lockedDark = p < 0.6 && !pastFilmBottom;
+      const forcedTheme = pastFilmBottom
+        ? ""
+        : p >= NAV_FLIP_PROGRESS
+          ? "cream"
+          : "dark";
       rootEl.dataset.filmActive = "true";
-      rootEl.dataset.filmNavLocked = lockedDark ? "true" : "false";
-      window.dispatchEvent(new CustomEvent("film-nav-state"));
+      rootEl.dataset.filmProgress = p.toFixed(4);
+      if (forcedTheme) {
+        rootEl.dataset.filmNavForced = forcedTheme;
+      } else {
+        delete rootEl.dataset.filmNavForced;
+      }
+      window.dispatchEvent(
+        new CustomEvent("film-nav-state", { detail: { progress: p } }),
+      );
     },
     [fallbackReason],
   );
@@ -228,24 +249,32 @@ export function WordsMatterFilm({
     syncFilmNavbarLock(smoothProgressRef.current);
     return () => {
       delete document.documentElement.dataset.filmActive;
-      delete document.documentElement.dataset.filmNavLocked;
-      window.dispatchEvent(new CustomEvent("film-nav-state"));
+      delete document.documentElement.dataset.filmNavForced;
+      delete document.documentElement.dataset.filmProgress;
+      window.dispatchEvent(
+        new CustomEvent("film-nav-state", { detail: { progress: 1 } }),
+      );
     };
   }, [syncFilmNavbarLock]);
 
   const syncDomOverlays = useCallback(
     (s: FilmState) => {
-      const { hero, ch01, ch02 } = overlayElementsRef.current;
+      const { hero, scrollCue, ch01, ch02, ch03, hall01, hall02, hall03 } =
+        overlayElementsRef.current;
       if (hero) {
         hero.style.opacity = String(s.heroOverlayOpacity);
+        hero.style.transform = `translate3d(0, ${((1 - s.heroOverlayOpacity) * -28).toFixed(2)}px, 0)`;
         hero.style.pointerEvents = s.heroOverlayOpacity > 0.15 ? "auto" : "none";
       }
-      if (ch01) {
-        ch01.style.opacity = String(s.chapter01Opacity);
+      if (scrollCue) {
+        scrollCue.style.opacity = String(s.scrollCueOpacity);
       }
-      if (ch02) {
-        ch02.style.opacity = String(s.chapter02Opacity);
-      }
+      if (ch01) ch01.style.opacity = String(s.chapter01Opacity);
+      if (ch02) ch02.style.opacity = String(s.chapter02Opacity);
+      if (ch03) ch03.style.opacity = String(s.chapter03Opacity);
+      if (hall01) hall01.style.opacity = String(s.hall01Opacity);
+      if (hall02) hall02.style.opacity = String(s.hall02Opacity);
+      if (hall03) hall03.style.opacity = String(s.hall03Opacity);
 
       syncFilmNavbarLock(s.progress);
 

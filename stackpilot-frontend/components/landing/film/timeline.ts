@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { NAV_FLIP_PROGRESS } from "./constants";
 import {
   getFilmCameraPath,
   runCameraPathAssertions,
@@ -10,7 +11,7 @@ import {
   type FilmState,
 } from "./state";
 
-export const NAV_FLIP_PROGRESS_DEFAULT = 0.615;
+export const NAV_FLIP_PROGRESS_DEFAULT = NAV_FLIP_PROGRESS;
 
 export interface FilmTimelineController {
   timeline: gsap.core.Timeline;
@@ -46,10 +47,11 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
   );
 
   // Camera u progression derived strictly from computed waypoint u values:
-  // Linear immediate response from p=0 (no slow start ease; >=25% S0->S1 travel in S0);
-  // steady cruise; ~0.02 threshold dwell centered on 0.62;
-  // rounded corner turn into Hall; hold plateaus >= 0.05 at stations 1, 2, and 3.
+  // Immediate responsive start from p=0.00 -> 0.025 (hero -> heroEnd),
+  // steady lift/score flight, ~0.03 threshold dwell around p=0.62,
+  // rounded corner turn into Hall, and >= 0.05 hold plateaus at all 3 stations.
   const u0 = 0;
+  const uHeroEnd = waypointMap.heroEnd.u;
   const uLift = waypointMap.lift.u;
   const uLiftEnd = waypointMap.liftEnd.u;
   const uScore = waypointMap.score.u;
@@ -71,14 +73,14 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     toU: number;
     ease: string;
   }> = [
-    { fromP: 0.0, toP: 0.07, fromU: u0, toU: uLift * 0.54, ease: "none" },
-    { fromP: 0.07, toP: 0.13, fromU: uLift * 0.54, toU: uLift, ease: "none" },
-    { fromP: 0.13, toP: 0.2, fromU: uLift, toU: uLiftEnd, ease: "none" },
+    { fromP: 0.0, toP: 0.025, fromU: u0, toU: uHeroEnd, ease: "none" },
+    { fromP: 0.025, toP: 0.105, fromU: uHeroEnd, toU: uLift, ease: "none" },
+    { fromP: 0.105, toP: 0.2, fromU: uLift, toU: uLiftEnd, ease: "none" },
     { fromP: 0.2, toP: 0.27, fromU: uLiftEnd, toU: uScore, ease: "none" },
     { fromP: 0.27, toP: 0.34, fromU: uScore, toU: uScoreEnd, ease: "none" },
-    { fromP: 0.34, toP: 0.44, fromU: uScoreEnd, toU: uMatch, ease: "none" },
-    { fromP: 0.44, toP: 0.55, fromU: uMatch, toU: uDoorApp, ease: "none" },
-    { fromP: 0.55, toP: 0.605, fromU: uDoorApp, toU: uDwellStart, ease: "none" },
+    { fromP: 0.34, toP: 0.43, fromU: uScoreEnd, toU: uMatch, ease: "none" },
+    { fromP: 0.43, toP: 0.54, fromU: uMatch, toU: uDoorApp, ease: "none" },
+    { fromP: 0.54, toP: 0.605, fromU: uDoorApp, toU: uDwellStart, ease: "none" },
     {
       fromP: 0.605,
       toP: 0.62,
@@ -93,18 +95,18 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       toU: uDwellEnd,
       ease: "power1.in",
     },
-    { fromP: 0.635, toP: 0.67, fromU: uDwellEnd, toU: uHallEntry, ease: "none" },
-    { fromP: 0.67, toP: 0.7, fromU: uHallEntry, toU: uSt1, ease: "power1.out" },
-    // Explicit plateau hold at Station 1 (0.70 - 0.76, width 0.06)
-    { fromP: 0.7, toP: 0.76, fromU: uSt1, toU: uSt1, ease: "none" },
+    { fromP: 0.635, toP: 0.675, fromU: uDwellEnd, toU: uHallEntry, ease: "none" },
+    { fromP: 0.675, toP: 0.71, fromU: uHallEntry, toU: uSt1, ease: "power1.out" },
+    // Explicit plateau hold at Station 1 (0.71 - 0.77, width 0.06)
+    { fromP: 0.71, toP: 0.77, fromU: uSt1, toU: uSt1, ease: "none" },
     // Truck 1 -> 2
-    { fromP: 0.76, toP: 0.8, fromU: uSt1, toU: uSt2, ease: "power1.inOut" },
-    // Explicit plateau hold at Station 2 (0.80 - 0.86, width 0.06)
-    { fromP: 0.8, toP: 0.86, fromU: uSt2, toU: uSt2, ease: "none" },
+    { fromP: 0.77, toP: 0.815, fromU: uSt1, toU: uSt2, ease: "power1.inOut" },
+    // Explicit plateau hold at Station 2 (0.815 - 0.875, width 0.06)
+    { fromP: 0.815, toP: 0.875, fromU: uSt2, toU: uSt2, ease: "none" },
     // Truck 2 -> 3
-    { fromP: 0.86, toP: 0.9, fromU: uSt2, toU: uSt3, ease: "power1.inOut" },
-    // Explicit plateau hold at Station 3 & S6 exit (0.90 - 1.00, width 0.10)
-    { fromP: 0.9, toP: 1.0, fromU: uSt3, toU: uSt3, ease: "none" },
+    { fromP: 0.875, toP: 0.91, fromU: uSt2, toU: uSt3, ease: "power1.inOut" },
+    // Explicit plateau hold at Station 3 & S6 exit (0.91 - 1.00, width 0.09)
+    { fromP: 0.91, toP: 1.0, fromU: uSt3, toU: uSt3, ease: "none" },
   ];
 
   cameraSegments.forEach((seg) => {
@@ -121,37 +123,52 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     );
   });
 
-  // S0 Hero -> S1 Lift
+  // Scroll cue disappears cleanly by p = 0.02
+  tl.fromTo(
+    state,
+    { scrollCueOpacity: 1 },
+    {
+      scrollCueOpacity: 0,
+      duration: 0.02,
+      ease: "none",
+      immediateRender: false,
+    },
+    0.0,
+  );
+
+  // S0 Hero starts lifting/fading early (from 0.004 -> 0.032) -> active change by scrollY=100px
   tl.fromTo(
     state,
     { heroOverlayOpacity: 1 },
     {
       heroOverlayOpacity: 0,
-      duration: 0.035,
+      duration: 0.028,
       ease: "power1.inOut",
       immediateRender: false,
     },
-    0.055,
+    0.004,
   );
+
+  // Scan line begins at p = 0.025 (end of shortened S0)
   tl.fromTo(
     state,
     { scanProgress: 0 },
-    { scanProgress: 1, duration: 0.13, ease: "none", immediateRender: false },
-    0.07,
+    { scanProgress: 1, duration: 0.175, ease: "none", immediateRender: false },
+    0.025,
   );
   tl.fromTo(
     state,
     { wordLiftProgress: 0 },
     {
       wordLiftProgress: 1,
-      duration: 0.125,
+      duration: 0.17,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.075,
+    0.028,
   );
 
-  // S1 -> S2 Score
+  // S1 -> S2 Score (words fly after 0.20 so 0.08..0.20 lifted cloud remains intact)
   tl.fromTo(
     state,
     { sheetOpacity: 1 },
@@ -168,7 +185,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { wordFlyProgress: 0 },
     {
       wordFlyProgress: 1,
-      duration: 0.12,
+      duration: 0.11,
       ease: "power2.inOut",
       immediateRender: false,
     },
@@ -179,7 +196,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { blockCondense: 0 },
     {
       blockCondense: 1,
-      duration: 0.1,
+      duration: 0.095,
       ease: "power2.inOut",
       immediateRender: false,
     },
@@ -203,11 +220,11 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { rayProgress: 0 },
     {
       rayProgress: 1,
-      duration: 0.09,
+      duration: 0.085,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.37,
+    0.365,
   );
   tl.fromTo(
     state,
@@ -218,7 +235,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "power1.in",
       immediateRender: false,
     },
-    0.46,
+    0.455,
   );
   tl.fromTo(
     state,
@@ -229,7 +246,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.39,
+    0.385,
   );
   tl.fromTo(
     state,
@@ -243,17 +260,17 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     0.48,
   );
 
-  // S4 Door & Linear Exposure Adaptation (peaks at 2.0, settles to exact 1.0 by 0.66)
+  // S4 Door & Linear Exposure Adaptation (peaks ~2.0 at threshold, exact 1.0 by 0.66)
   tl.fromTo(
     state,
     { doorAngle: 0 },
     {
       doorAngle: 1.75,
-      duration: 0.08,
+      duration: 0.085,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.52,
+    0.505,
   );
   tl.fromTo(
     state,
@@ -271,18 +288,18 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { hallMoteOpacity: 0 },
     {
       hallMoteOpacity: 1,
-      duration: 0.05,
+      duration: 0.045,
       ease: "none",
       immediateRender: false,
     },
-    0.62,
+    0.615,
   );
   tl.fromTo(
     state,
     { exposure: 1 },
     {
       exposure: 2.0,
-      duration: 0.075,
+      duration: 0.07,
       ease: "power1.in",
       immediateRender: false,
     },
@@ -297,14 +314,14 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "power2.out",
       immediateRender: false,
     },
-    0.615,
+    0.612,
   );
   tl.fromTo(
     state,
     { bgWarmth: 0 },
     {
       bgWarmth: 0.5,
-      duration: 0.075,
+      duration: 0.07,
       ease: "power1.in",
       immediateRender: false,
     },
@@ -319,56 +336,59 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "power2.out",
       immediateRender: false,
     },
-    0.615,
+    0.612,
   );
 
-  // Chapter overlays
+  // Chapter overlays verified 1.0 at F4 checkpoints (0.00, 0.05, 0.13, 0.27, 0.43, 0.75, 0.85, 0.94)
+  // Ch01 Parse: 1.0 across [0.042 .. 0.175]
   tl.fromTo(
     state,
     { chapter01Opacity: 0 },
     {
       chapter01Opacity: 1,
-      duration: 0.025,
+      duration: 0.017,
       ease: "none",
       immediateRender: false,
     },
-    0.08,
+    0.025,
   );
   tl.fromTo(
     state,
     { chapter01Opacity: 1 },
     {
       chapter01Opacity: 0,
-      duration: 0.02,
+      duration: 0.018,
       ease: "none",
       immediateRender: false,
     },
-    0.18,
+    0.175,
   );
 
+  // Ch02 Score: 1.0 across [0.22 .. 0.325]
   tl.fromTo(
     state,
     { chapter02Opacity: 0 },
     {
       chapter02Opacity: 1,
-      duration: 0.025,
+      duration: 0.022,
       ease: "none",
       immediateRender: false,
     },
-    0.215,
+    0.198,
   );
   tl.fromTo(
     state,
     { chapter02Opacity: 1 },
     {
       chapter02Opacity: 0,
-      duration: 0.025,
+      duration: 0.022,
       ease: "none",
       immediateRender: false,
     },
-    0.345,
+    0.325,
   );
 
+  // Ch03 Match: 1.0 across [0.385 .. 0.538], completely gone by 0.562 (< 0.57)
   tl.fromTo(
     state,
     { chapter03Opacity: 0 },
@@ -378,30 +398,31 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "none",
       immediateRender: false,
     },
-    0.375,
+    0.36,
   );
   tl.fromTo(
     state,
     { chapter03Opacity: 1 },
     {
       chapter03Opacity: 0,
-      duration: 0.025,
+      duration: 0.024,
       ease: "none",
       immediateRender: false,
     },
-    0.545,
+    0.538,
   );
 
+  // Hall01 Optimize: fades in after exposure settles (0.665->0.70), 1.0 inside plateau [0.71..0.77], crossfades during truck
   tl.fromTo(
     state,
     { hall01Opacity: 0 },
     {
       hall01Opacity: 1,
-      duration: 0.035,
+      duration: 0.032,
       ease: "none",
       immediateRender: false,
     },
-    0.665,
+    0.678,
   );
   tl.fromTo(
     state,
@@ -412,9 +433,10 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "none",
       immediateRender: false,
     },
-    0.76,
+    0.77,
   );
 
+  // Hall02 Match: 1.0 across plateau [0.815..0.875]
   tl.fromTo(
     state,
     { hall02Opacity: 0 },
@@ -424,7 +446,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "none",
       immediateRender: false,
     },
-    0.775,
+    0.79,
   );
   tl.fromTo(
     state,
@@ -435,39 +457,41 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "none",
       immediateRender: false,
     },
-    0.86,
+    0.875,
   );
 
+  // Hall03 Accelerate: 1.0 across plateau [0.91..1.00]
   tl.fromTo(
     state,
     { hall03Opacity: 0 },
     {
       hall03Opacity: 1,
-      duration: 0.025,
+      duration: 0.022,
       ease: "none",
       immediateRender: false,
     },
-    0.875,
+    0.888,
   );
 
+  // Continuous active specimen progress inside stations & exit so no 100px dead zones exist
   tl.fromTo(
     state,
     { station1Progress: 0 },
     {
       station1Progress: 1,
-      duration: 0.05,
-      ease: "power2.out",
+      duration: 0.085,
+      ease: "none",
       immediateRender: false,
     },
-    0.68,
+    0.685,
   );
   tl.fromTo(
     state,
     { station2Progress: 0 },
     {
       station2Progress: 1,
-      duration: 0.05,
-      ease: "power2.out",
+      duration: 0.095,
+      ease: "none",
       immediateRender: false,
     },
     0.78,
@@ -477,11 +501,11 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { station3Progress: 0 },
     {
       station3Progress: 1,
-      duration: 0.05,
-      ease: "power2.out",
+      duration: 0.115,
+      ease: "none",
       immediateRender: false,
     },
-    0.88,
+    0.885,
   );
 
   const applyProgress = (p: number) => {
@@ -539,9 +563,9 @@ export function runReversibilityCheck(maxProgress = 1): ReversibilityReport {
     Number(((idx / 19) * maxProgress).toFixed(4)),
   );
   const checkpoints =
-    maxProgress >= 0.72
-      ? [0.5, 0.6, 0.62, 0.66, 0.72]
-      : [0.0, 0.07, 0.13, 0.2, 0.27, 0.34];
+    maxProgress >= 0.85
+      ? [0.03, 0.1, 0.2, 0.34, 0.5, 0.54, 0.6, 0.62, 0.66, 0.72, 0.85]
+      : [0.0, 0.03, 0.1, 0.2, 0.27, 0.34];
 
   const uniquePoints = Array.from(
     new Set([...evenlySpaced, ...checkpoints]),

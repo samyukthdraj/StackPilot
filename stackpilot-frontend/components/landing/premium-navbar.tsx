@@ -28,12 +28,17 @@ export function PremiumNavbar({
       const navbar = navbarRef.current;
       if (!navbar) return;
 
-      const isLockedDarkByFilm = () =>
-        document.documentElement.dataset.filmActive === "true" &&
-        document.documentElement.dataset.filmNavLocked === "true";
+      const getFilmForcedTheme = (): "dark" | "cream" | null => {
+        if (document.documentElement.dataset.filmActive !== "true") return null;
+        const forced = document.documentElement.dataset.filmNavForced;
+        if (forced === "dark" || forced === "cream") return forced;
+        return null;
+      };
 
       const applyScrolledState = (isScrolled: boolean) => {
-        const effectiveScrolled = isLockedDarkByFilm() ? false : isScrolled;
+        const forced = getFilmForcedTheme();
+        const effectiveScrolled =
+          forced === "dark" ? false : forced === "cream" ? true : isScrolled;
         navbar.classList.toggle("scrolled", effectiveScrolled);
         if (!navbar.classList.contains("menu-open")) {
           navbar.dataset.cursorTheme = effectiveScrolled ? "light" : "dark";
@@ -118,7 +123,14 @@ export function PremiumNavbar({
   const handleFeaturesClick = (e: React.MouseEvent) => {
     if (pathname === "/") {
       e.preventDefault();
-      scrollTo("#features");
+      const filmFull = document.documentElement.dataset.filmFull === "true";
+      const filmEl = document.getElementById("how-it-works");
+      if (filmFull && filmEl) {
+        const maxTravel = Math.max(0, filmEl.offsetHeight - window.innerHeight);
+        scrollTo(filmEl.offsetTop + maxTravel * 0.74, { duration: 1.8 });
+      } else {
+        scrollTo("#features", { duration: 1.8 });
+      }
     }
     setMobileMenuOpen(false);
   };

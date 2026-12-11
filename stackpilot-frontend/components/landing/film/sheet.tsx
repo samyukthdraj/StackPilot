@@ -56,25 +56,25 @@ function createSampleSheetTexture(
     ctx.fillText("ATS PARSE READY", BASE_W - 80, 78);
     ctx.textAlign = "left";
 
-    // Main title ("SAMPLE RESUME")
+    // Main title ("SAMPLE RESUME") strictly within top header band v <= 0.178
     ctx.fillStyle = PALETTE.void;
     ctx.font = "900 46px Georgia, serif";
-    ctx.fillText("SAMPLE RESUME", 80, 128);
+    ctx.fillText("SAMPLE RESUME", 80, 124);
 
     ctx.fillStyle = PALETTE.mutedGold;
     ctx.font = "600 16px sans-serif";
-    ctx.fillText("SENIOR SOFTWARE ENGINEER  •  SAN FRANCISCO / REMOTE", 80, 158);
+    ctx.fillText("SENIOR SOFTWARE ENGINEER  •  SAN FRANCISCO / REMOTE", 80, 152);
 
     // Header rule
     ctx.fillStyle = "rgba(13, 13, 13, 0.24)";
-    ctx.fillRect(80, 174, BASE_W - 160, 2);
+    ctx.fillRect(80, 172, BASE_W - 160, 2);
 
-    // Editorial section headers on a regular vertical grid aligned with word bands
+    // Editorial section headers below header band
     const sectionRows = [
-      { y: 186, label: "01  CORE STACK & RUNTIMES" },
-      { y: 400, label: "02  DISTRIBUTED INFRASTRUCTURE" },
-      { y: 616, label: "03  APPLICATION ARCHITECTURE" },
-      { y: 928, label: "04  SYSTEMS & COST IMPACT" },
+      { y: 248, label: "01  CORE STACK & RUNTIMES" },
+      { y: 458, label: "02  DISTRIBUTED INFRASTRUCTURE" },
+      { y: 670, label: "03  APPLICATION ARCHITECTURE" },
+      { y: 960, label: "04  SYSTEMS & COST IMPACT" },
     ];
     ctx.font = "700 13px sans-serif";
     sectionRows.forEach((sec) => {
@@ -179,6 +179,7 @@ export function SampleSheet({
   const sheetMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const scanRef = useRef<THREE.Mesh>(null);
   const scanMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const mountStartRef = useRef<number | null>(null);
 
   const [texW, texH] = TIER_CONFIG[tier].sheetTexture;
   const anisotropy = Math.min(16, gl.capabilities.getMaxAnisotropy());
@@ -209,46 +210,71 @@ export function SampleSheet({
     group.visible = visible;
     if (!visible) return;
 
-    const idleStrength =
-      !prefersReducedMotion && state.progress < 0.1
-        ? THREE.MathUtils.clamp(1 - state.progress / 0.1, 0, 1)
+    const nowSec = clock.elapsedTime;
+    if (mountStartRef.current === null) {
+      mountStartRef.current = nowSec;
+    }
+    const introElapsed = nowSec - mountStartRef.current;
+
+    // Time-based 1.2s smooth settle-in entrance on initial mount (ambient only)
+    const introRemaining =
+      !prefersReducedMotion && state.progress < 0.02 && introElapsed < 1.2
+        ? Math.pow(1 - introElapsed / 1.2, 3) * (1 - state.progress / 0.02)
         : 0;
-    const t = clock.elapsedTime;
-    const driftY = Math.sin(t * 1.15) * 0.04 * idleStrength;
-    const driftRotY = Math.sin(t * 0.8) * 0.025 * idleStrength;
+
+    const idleStrength =
+      !prefersReducedMotion && state.progress < 0.08
+        ? THREE.MathUtils.clamp(1 - state.progress / 0.08, 0, 1)
+        : 0;
+    const driftY = Math.sin(nowSec * 1.15) * 0.032 * idleStrength;
+    const driftRotY = Math.sin(nowSec * 0.8) * 0.015 * idleStrength;
 
     group.position.set(
       SHEET_CENTER[0],
-      SHEET_CENTER[1] + driftY,
-      SHEET_CENTER[2],
+      SHEET_CENTER[1] + driftY - introRemaining * 0.14,
+      SHEET_CENTER[2] - introRemaining * 0.12,
     );
     group.rotation.set(
       SHEET_BASE_ROTATION[0],
-      SHEET_BASE_ROTATION[1] + driftRotY,
+      SHEET_BASE_ROTATION[1] + driftRotY - introRemaining * 0.08,
       SHEET_BASE_ROTATION[2],
     );
 
     const needsFade = state.sheetOpacity < 0.995;
-    if (sheetMat.transparent !== needsFade) {
+    if (sheetMat.transparent !== needsFade || sheetMat.depthWrite === needsFade) {
       sheetMat.transparent = needsFade;
+      sheetMat.depthWrite = !needsFade;
       sheetMat.needsUpdate = true;
     }
     sheetMat.opacity = state.sheetOpacity;
 
+    // Scroll scan line starts at p = 0.025; before that, one subtle time-based glint at ~1.6s
+    const introGlintWindow =
+      !prefersReducedMotion &&
+      state.progress < 0.015 &&
+      introElapsed >= 1.25 &&
+      introElapsed <= 1.95
+        ? (introElapsed - 1.25) / 0.7
+        : null;
+
     const scanActive =
-      state.scanProgress > 0.004 &&
-      state.scanProgress < 0.996 &&
-      state.sheetOpacity > 0.05;
+      (state.scanProgress > 0.004 &&
+        state.scanProgress < 0.996 &&
+        state.sheetOpacity > 0.05) ||
+      introGlintWindow !== null;
     scanMesh.visible = scanActive;
     if (scanActive) {
+      const scanT = introGlintWindow !== null ? introGlintWindow : state.scanProgress;
       const y = THREE.MathUtils.lerp(
         SHEET_HEIGHT * 0.48,
         -SHEET_HEIGHT * 0.48,
-        state.scanProgress,
+        scanT,
       );
-      scanMesh.position.set(0, y, 0.025);
+      scanMesh.position.set(0, y, 0.035);
       const edgeFade =
-        Math.sin(state.scanProgress * Math.PI) ** 0.35 * state.sheetOpacity;
+        Math.sin(scanT * Math.PI) ** 0.35 *
+        state.sheetOpacity *
+        (introGlintWindow !== null ? 0.65 : 1);
       scanMat.opacity = THREE.MathUtils.clamp(edgeFade, 0, 1);
     }
   });
@@ -263,7 +289,7 @@ export function SampleSheet({
         SHEET_BASE_ROTATION[2],
       ]}
     >
-      <mesh>
+      <mesh renderOrder={1}>
         <planeGeometry args={[SHEET_WIDTH, SHEET_HEIGHT]} />
         <meshBasicMaterial
           ref={sheetMatRef}
@@ -273,7 +299,7 @@ export function SampleSheet({
         />
       </mesh>
 
-      <mesh ref={scanRef} visible={false} position={[0, 0, 0.025]}>
+      <mesh ref={scanRef} visible={false} renderOrder={2} position={[0, 0, 0.035]}>
         <planeGeometry args={[SHEET_WIDTH * 1.08, 0.3]} />
         <meshBasicMaterial
           ref={scanMatRef}
