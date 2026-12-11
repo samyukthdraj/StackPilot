@@ -6,17 +6,17 @@ import { useFrame } from "@react-three/fiber";
 import {
   ATS_CATEGORIES,
   COLUMNS_BASE_POS,
+  COLUMN_BLOCK_GAP,
+  COLUMN_BLOCK_HEIGHT,
+  COLUMN_BLOCK_WIDTH,
   COLUMN_SPACING,
   PALETTE,
 } from "./constants";
 import type { FilmState } from "./state";
 
 const TOTAL_BLOCKS = 20;
-const BLOCK_WIDTH = 0.44;
-const BLOCK_HEIGHT = 0.22;
-const BLOCK_DEPTH = 0.32;
-const BLOCK_GAP = 0.04;
-const STEP_Y = BLOCK_HEIGHT + BLOCK_GAP;
+const BLOCK_DEPTH = 0.28;
+const STEP_Y = COLUMN_BLOCK_HEIGHT + COLUMN_BLOCK_GAP;
 
 interface BlockSlot {
   instanceIndex: number;
@@ -35,7 +35,7 @@ export const COLUMN_BLOCK_SLOTS: readonly BlockSlot[] = (() => {
   ATS_CATEGORIES.forEach((cat, catIdx) => {
     const colX = (catIdx - (ATS_CATEGORIES.length - 1) * 0.5) * COLUMN_SPACING;
     for (let row = 0; row < cat.blocks; row++) {
-      const y = BLOCK_HEIGHT * 0.5 + 0.04 + row * STEP_Y;
+      const y = COLUMN_BLOCK_HEIGHT * 0.5 + 0.04 + row * STEP_Y;
       const isTop = row === cat.blocks - 1;
       slots.push({
         instanceIndex,
@@ -54,9 +54,9 @@ export const COLUMN_BLOCK_SLOTS: readonly BlockSlot[] = (() => {
 })();
 
 function createRoundedBlockGeometry(): THREE.ExtrudeGeometry {
-  const w = BLOCK_WIDTH * 0.5 - 0.025;
-  const h = BLOCK_HEIGHT * 0.5 - 0.025;
-  const r = 0.045;
+  const w = COLUMN_BLOCK_WIDTH * 0.5 - 0.02;
+  const h = COLUMN_BLOCK_HEIGHT * 0.5 - 0.02;
+  const r = 0.04;
 
   const shape = new THREE.Shape();
   shape.moveTo(-w + r, -h);
@@ -234,8 +234,8 @@ export function WeightedColumns({ stateRef }: WeightedColumnsProps) {
       {ATS_CATEGORIES.map((cat, idx) => {
         const colX = (idx - (ATS_CATEGORIES.length - 1) * 0.5) * COLUMN_SPACING;
         return (
-          <mesh key={cat.key} position={[colX, -0.26, 0]}>
-            <planeGeometry args={[0.56, 0.28]} />
+          <mesh key={cat.key} position={[colX, -0.23, 0]}>
+            <planeGeometry args={[0.5, 0.25]} />
             <meshBasicMaterial
               ref={(el) => {
                 labelMatRefs.current[idx] = el;
