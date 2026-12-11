@@ -102,7 +102,7 @@ export default function ContactClient() {
                   name="name"
                   required
                   placeholder="Your Name"
-                  className="bg-white/5 border-white/10 text-white placeholder:text-gray-600 focus-visible:ring-[#f5c842]"
+                  className="bg-white/5 border-white/10 text-white placeholder:text-[#9a9488] focus-visible:ring-[#f5c842]"
                 />
               </div>
               <div className="space-y-2">
@@ -114,7 +114,7 @@ export default function ContactClient() {
                   required
                   type="email"
                   placeholder="you@example.com"
-                  className="bg-white/5 border-white/10 text-white placeholder:text-gray-600 focus-visible:ring-[#f5c842]"
+                  className="bg-white/5 border-white/10 text-white placeholder:text-[#9a9488] focus-visible:ring-[#f5c842]"
                 />
               </div>
             </div>
@@ -137,7 +137,7 @@ export default function ContactClient() {
               </label>
               <textarea
                 name="message"
-                className="flex w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-gray-600 min-h-[150px] outline-none focus:ring-1 focus:ring-[#f5c842]"
+                className="flex w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-[#9a9488] min-h-[150px] outline-none focus:ring-1 focus:ring-[#f5c842]"
                 placeholder="How can we help?"
                 required
               />

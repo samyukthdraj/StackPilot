@@ -25,7 +25,7 @@ export default function BlogClient({ posts }: { posts: BlogPost[] }) {
                     <span className="text-[10px] font-bold text-[#f5c842] uppercase tracking-widest bg-[#f5c842]/10 px-2 py-1 rounded">{post.category}</span>
                     <span className="text-[11px] text-gray-500 font-medium">{post.readTime}</span>
                   </div>
-                  <h3 className="text-xl font-bold text-white group-hover:text-[#f5c842] transition-colors line-clamp-2">{post.title}</h3>
+                  <h2 className="text-xl font-bold text-white group-hover:text-[#f5c842] transition-colors line-clamp-2">{post.title}</h2>
                   
                   <div className="mt-auto pt-6 flex items-center justify-between border-t border-white/5">
                      <span className="text-xs text-gray-400">{post.date}</span>

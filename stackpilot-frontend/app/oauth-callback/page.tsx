@@ -50,7 +50,11 @@ function OAuthCallbackContent() {
   }, [router, searchParams]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#0d0d0d]">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#0d0d0d]"
+    >
       <div className="absolute inset-0 z-0">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#f5c842] rounded-full mix-blend-screen filter blur-[128px] opacity-10 animate-pulse" />
         <div
@@ -101,7 +105,7 @@ function OAuthCallbackContent() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

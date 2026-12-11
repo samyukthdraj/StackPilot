@@ -22,7 +22,7 @@ export default function FAQPage() {
         <div className="w-full space-y-6">
           {faqs.map((faq, i) => (
             <div key={i} className="bg-[#111] border border-white/10 p-6 rounded-xl text-left hover:border-white/20 transition-colors">
-              <h3 className="text-xl font-bold text-[#f5c842] mb-3">{faq.q}</h3>
+              <h2 className="text-xl font-bold text-[#f5c842] mb-3">{faq.q}</h2>
               <p className="text-gray-400 leading-relaxed">{faq.a}</p>
             </div>
           ))}
