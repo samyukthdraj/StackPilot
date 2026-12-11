@@ -28,14 +28,24 @@ export function PremiumNavbar({
       const navbar = navbarRef.current;
       if (!navbar) return;
 
+      const isLockedDarkByFilm = () =>
+        document.documentElement.dataset.filmActive === "true" &&
+        document.documentElement.dataset.filmNavLocked === "true";
+
       const applyScrolledState = (isScrolled: boolean) => {
-        navbar.classList.toggle("scrolled", isScrolled);
+        const effectiveScrolled = isLockedDarkByFilm() ? false : isScrolled;
+        navbar.classList.toggle("scrolled", effectiveScrolled);
         if (!navbar.classList.contains("menu-open")) {
-          navbar.dataset.cursorTheme = isScrolled ? "light" : "dark";
+          navbar.dataset.cursorTheme = effectiveScrolled ? "light" : "dark";
         }
       };
 
       applyScrolledState(window.scrollY > 50);
+
+      const handleFilmNavState = () => {
+        applyScrolledState(window.scrollY > 50);
+      };
+      window.addEventListener("film-nav-state", handleFilmNavState);
 
       ScrollTrigger.create({
         start: 50,
@@ -51,12 +61,35 @@ export function PremiumNavbar({
       );
 
       return () => {
+        window.removeEventListener("film-nav-state", handleFilmNavState);
         navbar.classList.remove("scrolled");
         navbar.dataset.cursorTheme = "dark";
       };
     },
     { scope: navbarRef, dependencies: [pathname] },
   );
+
+  // Measure navbar height with ResizeObserver and expose --nav-h + navHeightPx event
+  useEffect(() => {
+    const navbar = navbarRef.current;
+    if (!navbar || typeof ResizeObserver === "undefined") return;
+
+    const updateHeight = () => {
+      const h = Math.round(navbar.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty("--nav-h", `${h}px`);
+        document.documentElement.dataset.navH = String(h);
+        window.dispatchEvent(
+          new CustomEvent("film-nav-height", { detail: { height: h } }),
+        );
+      }
+    };
+
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(navbar);
+    return () => ro.disconnect();
+  }, [pathname]);
 
   // Close mobile menu on Escape key
   useEffect(() => {
