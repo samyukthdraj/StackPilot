@@ -30,8 +30,8 @@ export function PremiumCursor() {
   const rootRef = useRef<HTMLDivElement>(null);
   const dotTrackRef = useRef<HTMLDivElement>(null);
   const ringTrackRef = useRef<HTMLDivElement>(null);
-  const dotRef = useRef<HTMLDivElement>(null);
-  const ringRef = useRef<HTMLDivElement>(null);
+  const dotInnerRef = useRef<HTMLDivElement>(null);
+  const ringInnerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { prefersReducedMotion } = useMotion();
   const isFinePointer = useSyncExternalStore(
@@ -54,13 +54,15 @@ export function PremiumCursor() {
 
   useEffect(() => {
     const root = rootRef.current;
-    const dot = dotRef.current;
-    const ring = ringRef.current;
-    if (!root || !dot || !ring) return;
+    const dotInner = dotInnerRef.current;
+    const ringInner = ringInnerRef.current;
+    if (!root || !dotInner || !ringInner) return;
 
     root.classList.remove("is-over-input");
-    dot.classList.remove("hover", "golden", "dark-mode");
-    ring.classList.remove("hover", "golden", "dark-mode");
+    dotInner.classList.remove("hover", "golden", "dark-mode");
+    ringInner.classList.remove("hover", "golden", "dark-mode");
+    gsap.set(dotInner, { scale: 1 });
+    gsap.set(ringInner, { scale: 1 });
   }, [pathname]);
 
   useGSAP(
@@ -68,45 +70,81 @@ export function PremiumCursor() {
       const root = rootRef.current;
       const dotTrack = dotTrackRef.current;
       const ringTrack = ringTrackRef.current;
-      const dot = dotRef.current;
-      const ring = ringRef.current;
+      const dotInner = dotInnerRef.current;
+      const ringInner = ringInnerRef.current;
 
-      if (!shouldRender || !root || !dotTrack || !ringTrack || !dot || !ring) {
+      if (
+        !shouldRender ||
+        !root ||
+        !dotTrack ||
+        !ringTrack ||
+        !dotInner ||
+        !ringInner
+      ) {
         return;
       }
 
+      gsap.set([dotTrack, ringTrack], { xPercent: -50, yPercent: -50 });
+      gsap.set([dotInner, ringInner], { scale: 1 });
+
       const moveDotX = gsap.quickTo(dotTrack, "x", {
-        duration: 0.12,
-        ease: "power3.out",
+        duration: 0.03,
+        ease: "none",
       });
       const moveDotY = gsap.quickTo(dotTrack, "y", {
-        duration: 0.12,
-        ease: "power3.out",
+        duration: 0.03,
+        ease: "none",
       });
       const moveRingX = gsap.quickTo(ringTrack, "x", {
-        duration: 0.25,
+        duration: 0.28,
         ease: "power3.out",
       });
       const moveRingY = gsap.quickTo(ringTrack, "y", {
-        duration: 0.25,
+        duration: 0.28,
         ease: "power3.out",
       });
 
-      let clickTimer: ReturnType<typeof setTimeout> | null = null;
+      let hasMoved = false;
+      let lastThemeTarget: Element | null = null;
+      let isCurrentlyHovering = false;
 
-      const handleMouseMove = (e: MouseEvent) => {
-        root.classList.add("is-visible");
-        moveDotX(e.clientX);
-        moveDotY(e.clientY);
-        moveRingX(e.clientX);
-        moveRingY(e.clientY);
+      const setHoverVisual = (hover: boolean, golden: boolean) => {
+        dotInner.classList.toggle("hover", hover);
+        ringInner.classList.toggle("hover", hover);
+        dotInner.classList.toggle("golden", golden);
+        ringInner.classList.toggle("golden", golden);
+
+        if (isCurrentlyHovering === hover) return;
+        isCurrentlyHovering = hover;
+
+        gsap.to(ringInner, {
+          scale: hover ? 1.3 : 1,
+          duration: 0.14,
+          ease: "power2.out",
+          overwrite: "auto",
+        });
+      };
+
+      const handlePointerMove = (e: PointerEvent) => {
+        if (!hasMoved) {
+          hasMoved = true;
+          gsap.set([dotTrack, ringTrack], { x: e.clientX, y: e.clientY });
+          root.classList.add("is-visible");
+        } else {
+          moveDotX(e.clientX);
+          moveDotY(e.clientY);
+          moveRingX(e.clientX);
+          moveRingY(e.clientY);
+        }
 
         const target = e.target instanceof Element ? e.target : null;
-        const themeEl = target?.closest<HTMLElement>("[data-cursor-theme]");
-        const isLight = themeEl?.dataset.cursorTheme === "light";
-
-        dot.classList.toggle("dark-mode", isLight);
-        ring.classList.toggle("dark-mode", isLight);
+        if (target && target !== lastThemeTarget) {
+          lastThemeTarget = target;
+          const themeEl = target.closest<HTMLElement>("[data-cursor-theme]");
+          const isLight = themeEl?.dataset.cursorTheme === "light";
+          dotInner.classList.toggle("dark-mode", isLight);
+          ringInner.classList.toggle("dark-mode", isLight);
+        }
       };
 
       const handleMouseOver = (e: MouseEvent) => {
@@ -117,54 +155,55 @@ export function PremiumCursor() {
         root.classList.toggle("is-over-input", isOverInput);
 
         if (isOverInput) {
-          dot.classList.remove("hover", "golden");
-          ring.classList.remove("hover", "golden");
+          setHoverVisual(false, false);
           return;
         }
 
         const interactive = target.closest<HTMLElement>(INTERACTIVE_SELECTOR);
         const isHover = Boolean(interactive);
         const isGolden = interactive?.dataset.cursor === "golden";
-
-        dot.classList.toggle("hover", isHover);
-        ring.classList.toggle("hover", isHover);
-        dot.classList.toggle("golden", isGolden);
-        ring.classList.toggle("golden", isGolden);
+        setHoverVisual(isHover, isGolden);
       };
 
       const handleMouseOut = (e: MouseEvent) => {
         if (e.relatedTarget === null) {
+          hasMoved = false;
+          lastThemeTarget = null;
           root.classList.remove("is-visible", "is-over-input");
-          dot.classList.remove("hover", "golden");
-          ring.classList.remove("hover", "golden");
+          setHoverVisual(false, false);
         }
       };
 
-      const handleMouseDown = () => {
-        dot.classList.remove("hover", "golden");
-        ring.classList.remove("hover", "golden");
-        dot.classList.add("click");
-        ring.classList.add("click");
-
-        if (clickTimer) clearTimeout(clickTimer);
-        clickTimer = setTimeout(() => {
-          dot.classList.remove("click");
-          ring.classList.remove("click");
-          clickTimer = null;
-        }, 300);
+      const handlePointerDown = () => {
+        setHoverVisual(false, false);
+        gsap.fromTo(
+          dotInner,
+          { scale: 0.8 },
+          { scale: 1, duration: 0.18, ease: "power2.out", overwrite: "auto" },
+        );
+        gsap.fromTo(
+          ringInner,
+          { scale: 1.3 },
+          { scale: 1, duration: 0.22, ease: "power2.out", overwrite: "auto" },
+        );
       };
 
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseover", handleMouseOver);
-      document.addEventListener("mouseout", handleMouseOut);
-      document.addEventListener("mousedown", handleMouseDown);
+      window.addEventListener("pointermove", handlePointerMove, {
+        passive: true,
+      });
+      document.addEventListener("mouseover", handleMouseOver, {
+        passive: true,
+      });
+      document.addEventListener("mouseout", handleMouseOut, { passive: true });
+      document.addEventListener("pointerdown", handlePointerDown, {
+        passive: true,
+      });
 
       return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
+        window.removeEventListener("pointermove", handlePointerMove);
         document.removeEventListener("mouseover", handleMouseOver);
         document.removeEventListener("mouseout", handleMouseOut);
-        document.removeEventListener("mousedown", handleMouseDown);
-        if (clickTimer) clearTimeout(clickTimer);
+        document.removeEventListener("pointerdown", handlePointerDown);
       };
     },
     { scope: rootRef, dependencies: [shouldRender] },
@@ -174,8 +213,8 @@ export function PremiumCursor() {
 
   return (
     <div ref={rootRef} className="premium-cursor-layer" aria-hidden="true">
-      <div ref={dotTrackRef} className="premium-cursor-track">
-        <div ref={dotRef} className="premium-cursor">
+      <div ref={dotTrackRef} className="premium-cursor">
+        <div ref={dotInnerRef} className="premium-cursor-dot">
           <svg
             className="premium-cursor-icon"
             width="20"
@@ -187,11 +226,8 @@ export function PremiumCursor() {
           </svg>
         </div>
       </div>
-      <div
-        ref={ringTrackRef}
-        className="premium-cursor-track premium-cursor-ring-track"
-      >
-        <div ref={ringRef} className="premium-cursor-ring" />
+      <div ref={ringTrackRef} className="premium-cursor-ring">
+        <div ref={ringInnerRef} className="premium-cursor-circle" />
       </div>
     </div>
   );

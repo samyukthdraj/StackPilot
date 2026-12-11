@@ -170,13 +170,17 @@
   font-family: "Playfair Display", serif;
 }
 
-/* Smooth animations */
+/* Smooth color/opacity transitions (never transform/box-shadow globally) */
 .premium-theme * {
   transition-property:
-    background-color, border-color, color, fill, stroke, opacity, box-shadow,
-    transform;
+    background-color, border-color, color, fill, stroke, opacity;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
+  transition-duration: 120ms;
+}
+
+.premium-theme .premium-cursor,
+.premium-theme .premium-cursor-ring {
+  transition: none;
 }
 
 /* Scrollbar */

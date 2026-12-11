@@ -40,9 +40,10 @@ html.has-custom-cursor select {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  contain: layout style;
   z-index: 10000;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.12s ease;
 }
 
 .premium-cursor-layer.is-visible {
@@ -53,103 +54,72 @@ html.has-custom-cursor select {
   opacity: 0;
 }
 
-.premium-cursor-track {
+.premium-cursor,
+.premium-cursor-ring {
   position: fixed;
   top: 0;
   left: 0;
   pointer-events: none;
+  contain: layout style;
   will-change: transform;
 }
 
-.premium-cursor-ring-track {
+.premium-cursor {
+  z-index: 10000;
+}
+
+.premium-cursor-ring {
   z-index: 9999;
 }
 
-.premium-cursor {
+.premium-cursor-dot {
   width: 12px;
   height: 12px;
   background: #f5f0e8;
   border-radius: 50%;
   pointer-events: none;
-  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.12s ease;
 }
 
 .premium-cursor-icon {
   flex-shrink: 0;
   opacity: 0;
-  transform: scale(0.75);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+  transition: opacity 0.12s ease;
 }
 
-.premium-cursor.dark-mode {
+.premium-cursor-dot.dark-mode {
   background: #0d0d0d;
 }
 
-.premium-cursor-ring {
+.premium-cursor-circle {
   width: 40px;
   height: 40px;
   border: 2px solid #f5f0e8;
   border-radius: 50%;
   pointer-events: none;
-  transform: translate(-50%, -50%);
   transition:
-    transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-    border-color 0.2s ease,
-    opacity 0.2s ease;
+    border-color 0.12s ease,
+    opacity 0.12s ease;
 }
 
-.premium-cursor-ring.dark-mode {
+.premium-cursor-circle.dark-mode {
   border-color: #0d0d0d;
 }
 
-.premium-cursor.hover {
+.premium-cursor-dot.hover {
   background: transparent;
 }
 
-.premium-cursor.hover .premium-cursor-icon {
+.premium-cursor-dot.hover .premium-cursor-icon {
   opacity: 1;
-  transform: scale(1);
 }
 
-.premium-cursor-ring.hover {
-  transform: translate(-50%, -50%) scale(1.3);
+.premium-cursor-circle.hover {
   border-color: #f5c842;
   opacity: 0.7;
-}
-
-.premium-cursor.click {
-  animation: cursorClick 0.3s ease;
-}
-
-.premium-cursor-ring.click {
-  animation: ringClick 0.3s ease;
-}
-
-@keyframes cursorClick {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(0.8);
-  }
-}
-
-@keyframes ringClick {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.3);
-    opacity: 0.5;
-  }
 }
 
 /* Typography */
@@ -180,7 +150,6 @@ html.has-custom-cursor select {
     color 0.3s ease,
     background-color 0.3s ease,
     border-color 0.3s ease;
-  will-change: transform;
   border: none;
   cursor: pointer;
 }
@@ -379,7 +348,6 @@ html.has-custom-cursor select {
 
 .premium-hero-headline .word span {
   display: inline-block;
-  will-change: transform;
 }
 
 .premium-hero-ctas {
@@ -396,7 +364,6 @@ html.has-custom-cursor select {
   right: 10%;
   width: 200px;
   height: 200px;
-  will-change: transform;
   cursor: pointer;
 }
 
@@ -643,7 +610,6 @@ html.has-custom-cursor select {
   height: 600px;
   border-radius: 20px;
   overflow: hidden;
-  will-change: transform;
 }
 
 /* Stats */
@@ -991,8 +957,6 @@ html.has-custom-cursor select {
   .orb-pulse,
   .animate-in,
   .modal-overlay,
-  .premium-cursor.click,
-  .premium-cursor-ring.click,
   .premium-typing-cursor {
     animation: none;
   }
@@ -1002,9 +966,9 @@ html.has-custom-cursor select {
   }
 
   .premium-cursor-layer,
-  .premium-cursor,
+  .premium-cursor-dot,
   .premium-cursor-icon,
-  .premium-cursor-ring,
+  .premium-cursor-circle,
   .orb-inner,
   .premium-btn-pill,
   .premium-navbar,
