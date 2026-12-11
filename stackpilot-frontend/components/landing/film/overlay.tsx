@@ -1,0 +1,157 @@
+"use client";
+
+import { Fragment, useEffect, useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { attachMagneticButtons } from "../magnetic";
+
+const HEADLINE_TEXT = "Elevate Your Developer Career with AI Intelligence";
+const HEADLINE_WORDS = HEADLINE_TEXT.split(" ");
+
+export interface FilmOverlayElements {
+  hero: HTMLDivElement | null;
+  ch01: HTMLDivElement | null;
+  ch02: HTMLDivElement | null;
+}
+
+interface FilmOverlayProps {
+  onRegisterElements: (elements: FilmOverlayElements) => void;
+  onGetStarted: () => void;
+  onSeeHowItWorks: () => void;
+  onSkipToFeatures: () => void;
+}
+
+export function FilmOverlay({
+  onRegisterElements,
+  onGetStarted,
+  onSeeHowItWorks,
+  onSkipToFeatures,
+}: FilmOverlayProps) {
+  const overlayRootRef = useRef<HTMLDivElement>(null);
+  const heroElRef = useRef<HTMLDivElement>(null);
+  const ch01ElRef = useRef<HTMLDivElement>(null);
+  const ch02ElRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onRegisterElements({
+      hero: heroElRef.current,
+      ch01: ch01ElRef.current,
+      ch02: ch02ElRef.current,
+    });
+    return () => {
+      onRegisterElements({ hero: null, ch01: null, ch02: null });
+    };
+  }, [onRegisterElements]);
+
+  useGSAP(
+    () => {
+      const root = overlayRootRef.current;
+      if (!root) return;
+
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          ".film-hero-word span",
+          { y: 36, clipPath: "inset(0 0 100% 0)", opacity: 0 },
+          {
+            y: 0,
+            clipPath: "inset(0 0 0% 0)",
+            opacity: 1,
+            duration: 0.85,
+            stagger: 0.045,
+            ease: "power4.out",
+            clearProps: "transform,clipPath,opacity",
+          },
+        );
+
+        return attachMagneticButtons(root);
+      });
+    },
+    { scope: overlayRootRef },
+  );
+
+  return (
+    <div ref={overlayRootRef} className="film-overlay-root">
+      {/* S0: Accessible Hero Copy & Primary Actions (LCP = h1) */}
+      <div ref={heroElRef} className="film-overlay-hero">
+        <div className="film-hero-copy-col">
+          <p className="premium-label-small film-eyebrow">
+            AI-POWERED RESUME OPTIMIZATION • JOB MATCHING • CAREER ACCELERATION
+          </p>
+          <h1 className="film-hero-headline" aria-label={HEADLINE_TEXT}>
+            {HEADLINE_WORDS.map((word, index) => (
+              <Fragment key={`${word}-${index}`}>
+                <span className="film-hero-word" aria-hidden="true">
+                  <span>{word}</span>
+                </span>
+                {index < HEADLINE_WORDS.length - 1 ? " " : ""}
+              </Fragment>
+            ))}
+          </h1>
+          <div className="film-hero-actions">
+            <button
+              type="button"
+              onClick={onGetStarted}
+              className="premium-btn-pill premium-btn-light magnetic-btn"
+              aria-label="Scan my resume free with StackPilot"
+            >
+              Scan my resume free
+            </button>
+            <button
+              type="button"
+              onClick={onSeeHowItWorks}
+              className="premium-btn-pill premium-btn-dark hero-secondary-btn magnetic-btn"
+              aria-label="See how StackPilot works"
+            >
+              See how it works
+            </button>
+          </div>
+          <div className="film-jump-row">
+            <a
+              href="#features"
+              onClick={(e) => {
+                e.preventDefault();
+                onSkipToFeatures();
+              }}
+              className="film-jump-link"
+            >
+              Skip to Features ↓
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* S1: Parse / Lift Chapter HUD (aria-hidden; FeaturesIndex provides single SR copy) */}
+      <div
+        ref={ch01ElRef}
+        className="film-chapter-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">01</span>
+        <p className="film-chapter-eyebrow">PARSE</p>
+        <p className="film-chapter-title">Words lift from the page</p>
+        <p className="film-chapter-body">
+          Gemini AI reads your PDF resume up to 5MB and extracts skills,
+          metrics, roles, and project evidence from structured text.
+        </p>
+      </div>
+
+      {/* S2: Score Columns Chapter HUD (aria-hidden; FeaturesIndex provides single SR copy) */}
+      <div
+        ref={ch02ElRef}
+        className="film-chapter-panel"
+        style={{ opacity: 0 }}
+        aria-hidden="true"
+      >
+        <span className="film-chapter-num">02</span>
+        <p className="film-chapter-eyebrow">SCORE</p>
+        <p className="film-chapter-title">Weighted across 6 ATS signals</p>
+        <p className="film-chapter-body">
+          Every keyword settles into weighted columns: skills 40%, projects
+          20%, experience 15%, structure 10%, keywords 10%, and action verbs 5%.
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import { M1_MAX_PROGRESS, type QualityTier } from "./constants";
+import { getFilmCameraPath, type SpeedSample } from "./camera-path";
+import { getShotIdForProgress, getShotLabel } from "./state";
+import { runReversibilityCheck, type ReversibilityReport } from "./timeline";
+
+interface DebugHudProps {
+  progress: number;
+  maxRange: number;
+  fullUnlocked: boolean;
+  onToggleFullUnlock: () => void;
+  fps: number;
+  probeFps: number | null;
+  tier: QualityTier;
+  onTierChange: (tier: QualityTier) => void;
+  pingPong: boolean;
+  onTogglePingPong: () => void;
+  onScrubProgress: (p: number) => void;
+  speedSamples: readonly SpeedSample[];
+  assertionWarnings: readonly string[];
+  currentCameraPos: readonly [number, number, number];
+}
+
+export function FilmDebugHud({
+  progress,
+  maxRange,
+  fullUnlocked,
+  onToggleFullUnlock,
+  fps,
+  probeFps,
+  tier,
+  onTierChange,
+  pingPong,
+  onTogglePingPong,
+  onScrubProgress,
+  speedSamples,
+  assertionWarnings,
+  currentCameraPos,
+}: DebugHudProps) {
+  const [expanded, setExpanded] = useState(true);
+  const [revReport, setRevReport] = useState<ReversibilityReport | null>(null);
+
+  const { waypoints } = getFilmCameraPath();
+  const shotLabel = getShotLabel(getShotIdForProgress(progress));
+  const maxSpeed = Math.max(
+    0.001,
+    ...speedSamples.map((s) => Math.abs(s.speed)),
+  );
+
+  const speedPolyline = speedSamples
+    .map((s, idx) => {
+      const x = (idx / Math.max(1, speedSamples.length - 1)) * 220;
+      const y = 44 - (Math.max(0, s.speed) / maxSpeed) * 38;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  const cursorX = (progress * 220).toFixed(1);
+
+  return (
+    <aside
+      className="film-debug-hud"
+      data-lenis-prevent
+      aria-label="Film debug telemetry"
+    >
+      <div className="film-debug-top">
+        <div className="film-debug-badges">
+          <span className="film-debug-badge">p={progress.toFixed(3)}</span>
+          <span className="film-debug-badge">{shotLabel}</span>
+          <span className="film-debug-badge">{fps} FPS</span>
+          <span className="film-debug-badge">Tier: {tier}</span>
+          {probeFps !== null && (
+            <span className="film-debug-badge">Probe: {probeFps} FPS</span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="film-debug-btn"
+        >
+          {expanded ? "Hide Details" : "Show Details"}
+        </button>
+      </div>
+
+      <div className="film-debug-controls">
+        <label className="film-debug-slider-label">
+          <span>
+            Scrub (0 → {maxRange.toFixed(2)}) · cam=(
+            {currentCameraPos.map((n) => n.toFixed(2)).join(", ")})
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={maxRange}
+            step={0.002}
+            value={progress}
+            onChange={(e) => onScrubProgress(Number(e.target.value))}
+            className="film-debug-slider"
+          />
+        </label>
+
+        <div className="film-debug-btn-row">
+          <button
+            type="button"
+            onClick={onTogglePingPong}
+            className={`film-debug-btn ${pingPong ? "is-active" : ""}`}
+          >
+            {pingPong ? "Stop Ping-Pong" : "Ping-Pong"}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleFullUnlock}
+            className={`film-debug-btn ${fullUnlocked ? "is-active" : ""}`}
+          >
+            {fullUnlocked
+              ? `Lock M1 (0–${M1_MAX_PROGRESS})`
+              : "Unlock Path (0–1)"}
+          </button>
+          {(["HIGH", "MEDIUM", "LOW"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => onTierChange(t)}
+              className={`film-debug-btn ${tier === t ? "is-active" : ""}`}
+            >
+              {t}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setRevReport(runReversibilityCheck(1))}
+            className="film-debug-btn"
+          >
+            Test Reversibility
+          </button>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="film-debug-details">
+          <div className="film-debug-panel">
+            <div className="film-debug-sub">Speed Profile (du/dp)</div>
+            <svg viewBox="0 0 220 48" className="film-debug-graph">
+              <line
+                x1="0"
+                y1="44"
+                x2="220"
+                y2="44"
+                stroke="rgba(245,240,232,0.2)"
+                strokeWidth="1"
+              />
+              <polyline
+                fill="none"
+                stroke="#f5c842"
+                strokeWidth="1.5"
+                points={speedPolyline}
+              />
+              <line
+                x1={cursorX}
+                y1="2"
+                x2={cursorX}
+                y2="46"
+                stroke="#fff2c2"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+            </svg>
+          </div>
+
+          {assertionWarnings.length > 0 && (
+            <div className="film-debug-warn">
+              Assertions: {assertionWarnings.join(" | ")}
+            </div>
+          )}
+
+          {revReport && (
+            <div
+              className={`film-debug-rev ${revReport.passed ? "is-pass" : "is-fail"}`}
+            >
+              Reversibility ({revReport.stepsChecked} pts fwd/rev):{" "}
+              {revReport.passed ? "PASS" : "FAIL"} · maxDelta=
+              {revReport.maxStateDelta.toExponential(1)}
+            </div>
+          )}
+
+          <div className="film-debug-table-wrap">
+            <table className="film-debug-table">
+              <thead>
+                <tr>
+                  <th>Waypoint</th>
+                  <th>p</th>
+                  <th>u</th>
+                  <th>pos (x, y, z)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {waypoints.map((wp) => (
+                  <tr
+                    key={wp.name}
+                    onClick={() =>
+                      onScrubProgress(
+                        fullUnlocked
+                          ? wp.progress
+                          : Math.min(M1_MAX_PROGRESS, wp.progress),
+                      )
+                    }
+                    className="film-debug-wp-row"
+                  >
+                    <td>{wp.name}</td>
+                    <td>{wp.progress.toFixed(3)}</td>
+                    <td>{wp.u.toFixed(4)}</td>
+                    <td>
+                      ({wp.position.x.toFixed(2)}, {wp.position.y.toFixed(2)},{" "}
+                      {wp.position.z.toFixed(2)})
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
