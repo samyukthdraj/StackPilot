@@ -37,7 +37,7 @@ export function PreferencesSettings({
         <div className="flex items-center justify-between">
           <div>
             <Label>Auto-save Matches</Label>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted-foreground">
               Automatically save new job matches
             </p>
           </div>

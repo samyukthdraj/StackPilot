@@ -1,15 +1,28 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMotion } from "@/components/providers/motion-provider";
 import { authUtil } from "@/lib/api/auth";
 import { PremiumHero } from "./premium-hero";
-import { PremiumFeatures } from "./premium-features";
-import { PremiumStats } from "./premium-stats";
-import { PremiumHowItWorks } from "./premium-how-it-works";
-import { PremiumCTA } from "./premium-cta";
 import { PremiumPageLayout } from "./premium-page-layout";
-import { ScrollSoftPrompt } from "./scroll-soft-prompt";
+
+const PremiumFeatures = dynamic(() =>
+  import("./premium-features").then((mod) => mod.PremiumFeatures),
+);
+const PremiumStats = dynamic(() =>
+  import("./premium-stats").then((mod) => mod.PremiumStats),
+);
+const PremiumHowItWorks = dynamic(() =>
+  import("./premium-how-it-works").then((mod) => mod.PremiumHowItWorks),
+);
+const PremiumCTA = dynamic(() =>
+  import("./premium-cta").then((mod) => mod.PremiumCTA),
+);
+const ScrollSoftPrompt = dynamic(
+  () => import("./scroll-soft-prompt").then((mod) => mod.ScrollSoftPrompt),
+  { ssr: false },
+);
 
 export function PremiumLandingContainer() {
   const router = useRouter();

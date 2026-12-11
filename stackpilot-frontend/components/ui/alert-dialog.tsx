@@ -73,7 +73,7 @@ export function AlertDialogContent({
         onClick={() => context.setOpen(false)}
       />
       <div
-        className={`relative bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 max-w-md w-full mx-4 ${className}`}
+        className={`relative bg-card text-card-foreground border border-border rounded-lg shadow-lg p-6 max-w-md w-full mx-4 ${className}`}
       >
         {children}
       </div>
@@ -109,7 +109,7 @@ export function AlertDialogDescription({
   className?: string;
 }) {
   return (
-    <p className={`text-sm text-gray-600 dark:text-gray-400 mt-2 ${className}`}>
+    <p className={`text-sm text-muted-foreground mt-2 ${className}`}>
       {children}
     </p>
   );
@@ -176,7 +176,7 @@ export function AlertDialogCancel({
     <button
       onClick={() => !disabled && context.setOpen(false)}
       disabled={disabled}
-      className={`px-4 py-2 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`px-4 py-2 border border-border text-foreground rounded hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </button>

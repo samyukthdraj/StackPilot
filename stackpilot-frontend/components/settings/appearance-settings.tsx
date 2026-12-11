@@ -49,7 +49,7 @@ export function AppearanceSettings({
         <div className="flex items-center justify-between">
           <div>
             <Label>Theme</Label>
-            <p className="text-sm text-gray-600">Choose your preferred theme</p>
+            <p className="text-sm text-muted-foreground">Choose your preferred theme</p>
           </div>
           <Select value={theme} onValueChange={onThemeChange}>
             <SelectTrigger className="w-[180px]">
@@ -68,7 +68,7 @@ export function AppearanceSettings({
         <div className="flex items-center justify-between">
           <div>
             <Label>Compact View</Label>
-            <p className="text-sm text-gray-600">Show more items per page</p>
+            <p className="text-sm text-muted-foreground">Show more items per page</p>
           </div>
           <Switch checked={compactView} onCheckedChange={onCompactViewChange} />
         </div>

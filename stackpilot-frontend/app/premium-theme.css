@@ -23,7 +23,7 @@
 
   background: #0d0d0d;
   color: #f5f0e8;
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-body, var(--font-inter)), sans-serif;
 }
 
 .skip-to-content,
@@ -87,12 +87,11 @@
 /* Buttons */
 .premium-theme button,
 .premium-theme .btn {
-  transition: all 0.3s ease;
-}
-
-.premium-theme button:hover,
-.premium-theme .btn:hover {
-  transform: translateY(-2px);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease;
 }
 
 /* Inputs */
@@ -153,10 +152,6 @@
   color: #f5f0e8;
 }
 
-.premium-theme .premium-tab-item:hover {
-  transform: none;
-}
-
 .premium-theme a:focus-visible,
 .premium-theme button:focus-visible,
 .premium-theme [role="button"]:focus-visible,
@@ -185,11 +180,15 @@
 .premium-theme h5,
 .premium-theme h6 {
   color: #f5f0e8;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-display), serif;
 }
 
-/* Smooth color/opacity transitions (never transform/box-shadow globally) */
-.premium-theme * {
+/* Scoped interactive transitions */
+.premium-theme a,
+.premium-theme button,
+.premium-theme input,
+.premium-theme textarea,
+.premium-theme select {
   transition-property:
     background-color, border-color, color, fill, stroke, opacity;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -328,34 +327,4 @@ body {
   .premium-theme a {
     transition: none;
   }
-
-  .premium-theme button:hover,
-  .premium-theme .btn:hover {
-    transform: none;
-  }
-}
-
-/* Utility classes for accent colors */
-.bg-accent {
-  background-color: #f5c842 !important;
-}
-
-.text-accent {
-  color: #f5c842 !important;
-}
-
-.text-dark {
-  color: #0d0d0d !important;
-}
-
-.border-accent {
-  border-color: #f5c842 !important;
-}
-
-.hover\:bg-accent\/90:hover {
-  background-color: rgba(245, 196, 66, 0.9) !important;
-}
-
-.hover\:text-accent\/80:hover {
-  color: rgba(245, 196, 66, 0.8) !important;
 }

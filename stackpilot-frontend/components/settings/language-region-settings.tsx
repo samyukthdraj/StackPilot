@@ -50,7 +50,7 @@ export function LanguageRegionSettings({
         <div className="flex items-center justify-between">
           <div>
             <Label>Language</Label>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted-foreground">
               Choose your preferred language
             </p>
           </div>
@@ -73,7 +73,7 @@ export function LanguageRegionSettings({
         <div className="flex items-center justify-between">
           <div>
             <Label>Timezone</Label>
-            <p className="text-sm text-gray-600">Set your local timezone</p>
+            <p className="text-sm text-muted-foreground">Set your local timezone</p>
           </div>
           <Select value={timezone} onValueChange={onTimezoneChange}>
             <SelectTrigger className="w-[180px]">

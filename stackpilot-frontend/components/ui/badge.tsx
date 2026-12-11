@@ -12,10 +12,9 @@ export function Badge({
 }: BadgeProps) {
   const variants = {
     default: "bg-orange-500 text-white",
-    secondary: "bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-100",
-    destructive: "bg-red-500 text-white",
-    outline:
-      "border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100",
+    secondary: "bg-secondary text-secondary-foreground",
+    destructive: "bg-destructive text-destructive-foreground",
+    outline: "border border-border text-foreground",
   };
 
   return (

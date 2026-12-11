@@ -126,7 +126,7 @@ const SelectSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={`-mx-1 my-1 h-px bg-gray-100 ${className || ""}`}
+    className={`-mx-1 my-1 h-px bg-border ${className || ""}`}
     {...props}
   />
 ));
