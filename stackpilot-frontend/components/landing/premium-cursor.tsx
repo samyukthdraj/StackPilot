@@ -27,7 +27,6 @@ function getFinePointerServerSnapshot() {
 }
 
 export function PremiumCursor() {
-  const rootRef = useRef<HTMLDivElement>(null);
   const dotTrackRef = useRef<HTMLDivElement>(null);
   const ringTrackRef = useRef<HTMLDivElement>(null);
   const dotInnerRef = useRef<HTMLDivElement>(null);
@@ -53,12 +52,14 @@ export function PremiumCursor() {
   }, [shouldRender]);
 
   useEffect(() => {
-    const root = rootRef.current;
+    const dotTrack = dotTrackRef.current;
+    const ringTrack = ringTrackRef.current;
     const dotInner = dotInnerRef.current;
     const ringInner = ringInnerRef.current;
-    if (!root || !dotInner || !ringInner) return;
+    if (!dotTrack || !ringTrack || !dotInner || !ringInner) return;
 
-    root.classList.remove("is-over-input");
+    dotTrack.classList.remove("is-over-input");
+    ringTrack.classList.remove("is-over-input", "is-hovering");
     dotInner.classList.remove("hover", "golden", "dark-mode");
     ringInner.classList.remove("hover", "golden", "dark-mode");
     gsap.set(dotInner, { scale: 1 });
@@ -67,7 +68,6 @@ export function PremiumCursor() {
 
   useGSAP(
     () => {
-      const root = rootRef.current;
       const dotTrack = dotTrackRef.current;
       const ringTrack = ringTrackRef.current;
       const dotInner = dotInnerRef.current;
@@ -75,7 +75,6 @@ export function PremiumCursor() {
 
       if (
         !shouldRender ||
-        !root ||
         !dotTrack ||
         !ringTrack ||
         !dotInner ||
@@ -106,11 +105,29 @@ export function PremiumCursor() {
 
       let hasMoved = false;
       let lastThemeTarget: Element | null = null;
+      let lastThemeEl: HTMLElement | null = null;
       let isCurrentlyHovering = false;
+
+      const syncCursorTheme = () => {
+        const isLight = lastThemeEl?.dataset.cursorTheme === "light";
+        dotInner.classList.toggle("dark-mode", isLight);
+        ringInner.classList.toggle("dark-mode", isLight);
+      };
+
+      const setVisible = (visible: boolean) => {
+        dotTrack.classList.toggle("is-visible", visible);
+        ringTrack.classList.toggle("is-visible", visible);
+      };
+
+      const setOverInput = (overInput: boolean) => {
+        dotTrack.classList.toggle("is-over-input", overInput);
+        ringTrack.classList.toggle("is-over-input", overInput);
+      };
 
       const setHoverVisual = (hover: boolean, golden: boolean) => {
         dotInner.classList.toggle("hover", hover);
         ringInner.classList.toggle("hover", hover);
+        ringTrack.classList.toggle("is-hovering", hover);
         dotInner.classList.toggle("golden", golden);
         ringInner.classList.toggle("golden", golden);
 
@@ -129,7 +146,7 @@ export function PremiumCursor() {
         if (!hasMoved) {
           hasMoved = true;
           gsap.set([dotTrack, ringTrack], { x: e.clientX, y: e.clientY });
-          root.classList.add("is-visible");
+          setVisible(true);
         } else {
           moveDotX(e.clientX);
           moveDotY(e.clientY);
@@ -140,19 +157,21 @@ export function PremiumCursor() {
         const target = e.target instanceof Element ? e.target : null;
         if (target && target !== lastThemeTarget) {
           lastThemeTarget = target;
-          const themeEl = target.closest<HTMLElement>("[data-cursor-theme]");
-          const isLight = themeEl?.dataset.cursorTheme === "light";
-          dotInner.classList.toggle("dark-mode", isLight);
-          ringInner.classList.toggle("dark-mode", isLight);
+          lastThemeEl = target.closest<HTMLElement>("[data-cursor-theme]");
         }
+        syncCursorTheme();
       };
 
       const handleMouseOver = (e: MouseEvent) => {
         const target = e.target instanceof Element ? e.target : null;
         if (!target) return;
 
+        lastThemeTarget = target;
+        lastThemeEl = target.closest<HTMLElement>("[data-cursor-theme]");
+        syncCursorTheme();
+
         const isOverInput = Boolean(target.closest(FORM_INPUT_SELECTOR));
-        root.classList.toggle("is-over-input", isOverInput);
+        setOverInput(isOverInput);
 
         if (isOverInput) {
           setHoverVisual(false, false);
@@ -169,7 +188,9 @@ export function PremiumCursor() {
         if (e.relatedTarget === null) {
           hasMoved = false;
           lastThemeTarget = null;
-          root.classList.remove("is-visible", "is-over-input");
+          lastThemeEl = null;
+          setVisible(false);
+          setOverInput(false);
           setHoverVisual(false, false);
         }
       };
@@ -191,6 +212,7 @@ export function PremiumCursor() {
       window.addEventListener("pointermove", handlePointerMove, {
         passive: true,
       });
+      window.addEventListener("scroll", syncCursorTheme, { passive: true });
       document.addEventListener("mouseover", handleMouseOver, {
         passive: true,
       });
@@ -201,34 +223,39 @@ export function PremiumCursor() {
 
       return () => {
         window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("scroll", syncCursorTheme);
         document.removeEventListener("mouseover", handleMouseOver);
         document.removeEventListener("mouseout", handleMouseOut);
         document.removeEventListener("pointerdown", handlePointerDown);
       };
     },
-    { scope: rootRef, dependencies: [shouldRender] },
+    { scope: dotTrackRef, dependencies: [shouldRender] },
   );
 
   if (!shouldRender) return null;
 
   return (
-    <div ref={rootRef} className="premium-cursor-layer" aria-hidden="true">
-      <div ref={dotTrackRef} className="premium-cursor">
+    <>
+      <div ref={dotTrackRef} className="premium-cursor" aria-hidden="true">
         <div ref={dotInnerRef} className="premium-cursor-dot">
           <svg
             className="premium-cursor-icon"
             width="20"
             height="20"
             viewBox="0 0 24 24"
-            fill="#f5c842"
+            fill="#ffffff"
           >
             <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.83-4.83 2.3 5.42c.1.23.36.33.59.23l2.42-1.03c.23-.1.33-.36.23-.59l-2.35-5.54 6.33.61c.32.03.52-.34.33-.6l-15.15-15.6c-.23-.24-.6-.08-.6.23z" />
           </svg>
         </div>
       </div>
-      <div ref={ringTrackRef} className="premium-cursor-ring">
+      <div
+        ref={ringTrackRef}
+        className="premium-cursor-ring"
+        aria-hidden="true"
+      >
         <div ref={ringInnerRef} className="premium-cursor-circle" />
       </div>
-    </div>
+    </>
   );
 }

@@ -36,24 +36,6 @@ html.has-custom-cursor select {
 }
 
 /* Custom Cursor */
-.premium-cursor-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  contain: layout style;
-  z-index: 10000;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-
-.premium-cursor-layer.is-visible {
-  opacity: 1;
-}
-
-.premium-cursor-layer.is-visible.is-over-input {
-  opacity: 0;
-}
-
 .premium-cursor,
 .premium-cursor-ring {
   position: fixed;
@@ -62,20 +44,37 @@ html.has-custom-cursor select {
   pointer-events: none;
   contain: layout style;
   will-change: transform;
+  mix-blend-mode: difference;
+  opacity: 0;
+  transition: opacity 0.12s ease;
 }
 
 .premium-cursor {
-  z-index: 10000;
+  z-index: 10002;
 }
 
 .premium-cursor-ring {
-  z-index: 9999;
+  z-index: 10001;
+}
+
+.premium-cursor.is-visible,
+.premium-cursor-ring.is-visible {
+  opacity: 1;
+}
+
+.premium-cursor.is-visible.is-over-input,
+.premium-cursor-ring.is-visible.is-over-input {
+  opacity: 0;
+}
+
+.premium-cursor-ring.is-hovering {
+  mix-blend-mode: normal;
 }
 
 .premium-cursor-dot {
   width: 12px;
   height: 12px;
-  background: #f5f0e8;
+  background: #ffffff;
   border-radius: 50%;
   pointer-events: none;
   display: flex;
@@ -90,23 +89,15 @@ html.has-custom-cursor select {
   transition: opacity 0.12s ease;
 }
 
-.premium-cursor-dot.dark-mode {
-  background: #0d0d0d;
-}
-
 .premium-cursor-circle {
   width: 40px;
   height: 40px;
-  border: 2px solid #f5f0e8;
+  border: 2px solid #ffffff;
   border-radius: 50%;
   pointer-events: none;
   transition:
     border-color 0.12s ease,
     opacity 0.12s ease;
-}
-
-.premium-cursor-circle.dark-mode {
-  border-color: #0d0d0d;
 }
 
 .premium-cursor-dot.hover {
@@ -119,7 +110,13 @@ html.has-custom-cursor select {
 
 .premium-cursor-circle.hover {
   border-color: #f5c842;
-  opacity: 0.7;
+  opacity: 0.9;
+}
+
+.premium-cursor-circle.dark-mode.hover {
+  border-color: #8a6a00;
+  outline: 1px solid #0d0d0d;
+  opacity: 0.95;
 }
 
 /* Typography */
@@ -298,26 +295,90 @@ html.has-custom-cursor select {
   width: 100%;
 }
 
-.premium-navbar.scrolled .premium-btn-light {
-  background: var(--color-dark);
-  color: var(--color-light);
+/* Dark / transparent navbar buttons */
+.premium-navbar .premium-nav-cta {
+  background: #f5f0e8;
+  color: #0d0d0d;
+  border: 1.5px solid #f5f0e8;
 }
 
-.premium-navbar.scrolled .premium-btn-light:hover {
-  background: var(--color-accent);
-  color: var(--color-dark);
+.premium-navbar .premium-nav-cta:hover {
+  background: #f5c842;
+  color: #0d0d0d;
+  border-color: #f5c842;
 }
 
-.premium-navbar.scrolled .premium-btn-outline {
+.premium-navbar .premium-nav-login {
   background: transparent;
-  color: var(--color-dark);
-  border-color: var(--color-dark);
+  color: #f5f0e8;
+  border: 1.5px solid #f5f0e8;
 }
 
-.premium-navbar.scrolled .premium-btn-outline:hover {
-  background: var(--color-accent);
-  color: var(--color-dark);
-  border-color: var(--color-accent);
+.premium-navbar .premium-nav-login:hover {
+  background: transparent;
+  color: #f5c842;
+  border-color: #f5c842;
+}
+
+/* Scrolled (cream) navbar buttons */
+.premium-navbar.scrolled .premium-nav-cta {
+  background: #0d0d0d;
+  color: #f5f0e8;
+  border: 1.5px solid #0d0d0d;
+}
+
+.premium-navbar.scrolled .premium-nav-cta:hover {
+  background: #f5c842;
+  color: #0d0d0d;
+  border-color: #0d0d0d;
+}
+
+.premium-navbar.scrolled .premium-nav-login {
+  background: transparent;
+  color: #0d0d0d;
+  border: 1.5px solid #0d0d0d;
+}
+
+.premium-navbar.scrolled .premium-nav-login:hover {
+  background: #0d0d0d;
+  color: #f5f0e8;
+  border-color: #0d0d0d;
+}
+
+/* Mobile menu open over scrolled state restores dark palette */
+.premium-navbar.scrolled.menu-open {
+  background: transparent;
+  backdrop-filter: none;
+  color: var(--color-light);
+  box-shadow: none;
+}
+
+.premium-navbar.scrolled.menu-open .premium-logo {
+  color: #ffffff;
+}
+
+.premium-navbar.scrolled.menu-open .premium-nav-cta {
+  background: #f5f0e8;
+  color: #0d0d0d;
+  border-color: #f5f0e8;
+}
+
+.premium-navbar.scrolled.menu-open .premium-nav-cta:hover {
+  background: #f5c842;
+  color: #0d0d0d;
+  border-color: #f5c842;
+}
+
+.premium-navbar.scrolled.menu-open .premium-nav-login {
+  background: transparent;
+  color: #f5f0e8;
+  border-color: #f5f0e8;
+}
+
+.premium-navbar.scrolled.menu-open .premium-nav-login:hover {
+  background: transparent;
+  color: #f5c842;
+  border-color: #f5c842;
 }
 
 /* Hero */
@@ -840,7 +901,6 @@ html.has-custom-cursor select {
   }
 
   /* Hide cursor on mobile */
-  .premium-cursor-layer,
   .premium-cursor,
   .premium-cursor-ring {
     display: none;
@@ -965,7 +1025,6 @@ html.has-custom-cursor select {
     opacity: 0.35;
   }
 
-  .premium-cursor-layer,
   .premium-cursor-dot,
   .premium-cursor-icon,
   .premium-cursor-circle,

@@ -131,8 +131,26 @@
   color: #7a5c00;
 }
 
-.premium-theme .premium-navbar.scrolled a {
+.premium-theme .premium-navbar .premium-logo {
+  color: #ffffff;
+}
+
+.premium-theme .premium-navbar .premium-nav-links a {
+  color: #f5f0e8;
+}
+
+.premium-theme .premium-navbar.scrolled .premium-logo,
+.premium-theme .premium-navbar.scrolled:not(.menu-open) a,
+.premium-theme .premium-navbar.scrolled:not(.menu-open) .premium-nav-links a {
   color: #0d0d0d;
+}
+
+.premium-theme .premium-navbar.scrolled.menu-open .premium-logo {
+  color: #ffffff;
+}
+
+.premium-theme .premium-navbar.scrolled.menu-open .premium-nav-links a {
+  color: #f5f0e8;
 }
 
 .premium-theme .premium-tab-item:hover {
@@ -152,8 +170,8 @@
 .premium-theme .premium-section-light button:focus-visible,
 .premium-theme .premium-section-light [role="button"]:focus-visible,
 .premium-theme .premium-section-light [role="tab"]:focus-visible,
-.premium-theme .premium-navbar.scrolled a:focus-visible,
-.premium-theme .premium-navbar.scrolled button:focus-visible {
+.premium-theme .premium-navbar.scrolled:not(.menu-open) a:focus-visible,
+.premium-theme .premium-navbar.scrolled:not(.menu-open) button:focus-visible {
   outline: 2px solid #f5c842;
   outline-offset: 2px;
   box-shadow: 0 0 0 5px #0d0d0d;
@@ -180,7 +198,7 @@
 
 .premium-theme .premium-cursor,
 .premium-theme .premium-cursor-ring {
-  transition: none;
+  transition: opacity 0.12s ease;
 }
 
 /* Scrollbar */

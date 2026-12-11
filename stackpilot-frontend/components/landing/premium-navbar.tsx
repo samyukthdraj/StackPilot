@@ -14,17 +14,6 @@ interface PremiumNavbarProps {
   onRegisterClick: () => void;
 }
 
-function isLightBackground(color: string): boolean {
-  const rgb = color.match(/\d+/g);
-  if (!rgb || rgb.length < 3) return false;
-  const brightness =
-    (parseInt(rgb[0], 10) * 299 +
-      parseInt(rgb[1], 10) * 587 +
-      parseInt(rgb[2], 10) * 114) /
-    1000;
-  return brightness > 128;
-}
-
 export function PremiumNavbar({
   onLoginClick,
   onRegisterClick,
@@ -39,29 +28,21 @@ export function PremiumNavbar({
       const navbar = navbarRef.current;
       if (!navbar) return;
 
-      const sections = gsap.utils.toArray<HTMLElement>("section");
-      sections.forEach((section) => {
-        const isLightSection = isLightBackground(
-          window.getComputedStyle(section).backgroundColor,
-        );
+      const applyScrolledState = (isScrolled: boolean) => {
+        navbar.classList.toggle("scrolled", isScrolled);
+        if (!navbar.classList.contains("menu-open")) {
+          navbar.dataset.cursorTheme = isScrolled ? "light" : "dark";
+        }
+      };
 
-        ScrollTrigger.create({
-          trigger: section,
-          start: "top 80px",
-          end: "bottom 80px",
-          onEnter: () => {
-            navbar.classList.toggle("scrolled", isLightSection);
-            if (!navbar.classList.contains("menu-open")) {
-              navbar.dataset.cursorTheme = isLightSection ? "light" : "dark";
-            }
-          },
-          onEnterBack: () => {
-            navbar.classList.toggle("scrolled", isLightSection);
-            if (!navbar.classList.contains("menu-open")) {
-              navbar.dataset.cursorTheme = isLightSection ? "light" : "dark";
-            }
-          },
-        });
+      applyScrolledState(window.scrollY > 50);
+
+      ScrollTrigger.create({
+        start: 50,
+        end: "max",
+        onEnter: () => applyScrolledState(true),
+        onLeaveBack: () => applyScrolledState(false),
+        onRefresh: (self) => applyScrolledState(self.isActive),
       });
 
       const mm = gsap.matchMedia();
@@ -86,7 +67,7 @@ export function PremiumNavbar({
     return () => document.removeEventListener("keydown", handleEsc);
   }, []);
 
-  // Prevent body scroll when mobile menu is open
+  // Prevent body scroll when mobile menu is open and keep cursor theme dark over overlay
   useEffect(() => {
     document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
     const navbar = navbarRef.current;
@@ -161,7 +142,7 @@ export function PremiumNavbar({
             setMobileMenuOpen(false);
             onRegisterClick();
           }}
-          className="premium-btn-pill premium-btn-outline magnetic-btn ml-4"
+          className="premium-btn-pill premium-nav-cta magnetic-btn"
           aria-label="Create a new account"
         >
           Get Started
@@ -171,7 +152,7 @@ export function PremiumNavbar({
             setMobileMenuOpen(false);
             onLoginClick();
           }}
-          className="premium-btn-pill premium-btn-light magnetic-btn"
+          className="premium-btn-pill premium-nav-login magnetic-btn"
           aria-label="Login to your account"
         >
           Login
