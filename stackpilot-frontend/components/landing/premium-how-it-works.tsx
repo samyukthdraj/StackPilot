@@ -67,6 +67,7 @@ export function PremiumHowItWorks() {
     <section
       ref={sectionRef}
       className="premium-how-it-works premium-section-light"
+      data-cursor-theme="light"
     >
       <div className="premium-container premium-text-center">
         <h2 className="premium-headline-large premium-mb-60">How It Works</h2>

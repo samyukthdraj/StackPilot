@@ -51,9 +51,15 @@ export function PremiumNavbar({
           end: "bottom 80px",
           onEnter: () => {
             navbar.classList.toggle("scrolled", isLightSection);
+            if (!navbar.classList.contains("menu-open")) {
+              navbar.dataset.cursorTheme = isLightSection ? "light" : "dark";
+            }
           },
           onEnterBack: () => {
             navbar.classList.toggle("scrolled", isLightSection);
+            if (!navbar.classList.contains("menu-open")) {
+              navbar.dataset.cursorTheme = isLightSection ? "light" : "dark";
+            }
           },
         });
       });
@@ -65,6 +71,7 @@ export function PremiumNavbar({
 
       return () => {
         navbar.classList.remove("scrolled");
+        navbar.dataset.cursorTheme = "dark";
       };
     },
     { scope: navbarRef, dependencies: [pathname] },
@@ -82,6 +89,13 @@ export function PremiumNavbar({
   // Prevent body scroll when mobile menu is open
   useEffect(() => {
     document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
+    const navbar = navbarRef.current;
+    if (navbar) {
+      navbar.dataset.cursorTheme =
+        mobileMenuOpen || !navbar.classList.contains("scrolled")
+          ? "dark"
+          : "light";
+    }
     return () => {
       document.body.style.overflow = "";
     };
@@ -107,12 +121,12 @@ export function PremiumNavbar({
     <nav
       ref={navbarRef}
       className={`premium-navbar${mobileMenuOpen ? " menu-open" : ""}`}
+      data-cursor-theme="dark"
     >
       <Link
         href="/"
         className="premium-logo flex items-center"
         style={{
-          cursor: "pointer",
           textDecoration: "none",
           zIndex: 1100,
           position: "relative",

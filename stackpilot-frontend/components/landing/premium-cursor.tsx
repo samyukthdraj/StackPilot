@@ -1,229 +1,198 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/lib/hooks/use-auth";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { useMotion } from "@/components/providers/motion-provider";
+
+const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
+const INTERACTIVE_SELECTOR = 'a, button, [role="button"], [data-cursor]';
+const FORM_INPUT_SELECTOR = "input, textarea, select, [contenteditable]";
+
+function subscribeFinePointer(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mediaQuery = window.matchMedia(FINE_POINTER_QUERY);
+  mediaQuery.addEventListener("change", callback);
+  return () => mediaQuery.removeEventListener("change", callback);
+}
+
+function getFinePointerSnapshot() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia(FINE_POINTER_QUERY).matches;
+}
+
+function getFinePointerServerSnapshot() {
+  return false;
+}
 
 export function PremiumCursor() {
-  const cursorRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dotTrackRef = useRef<HTMLDivElement>(null);
+  const ringTrackRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
-  const [isHovering, setIsHovering] = useState(false);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
   const pathname = usePathname();
-  const { user } = useAuth();
-  const isAuthenticated = !!user;
+  const { prefersReducedMotion } = useMotion();
+  const isFinePointer = useSyncExternalStore(
+    subscribeFinePointer,
+    getFinePointerSnapshot,
+    getFinePointerServerSnapshot,
+  );
+
+  const shouldRender = isFinePointer && !prefersReducedMotion;
 
   useEffect(() => {
-    // Detect touch/mobile device — hide cursor entirely
-    const checkTouch = () => {
-      const touchCapable = 
-        window.matchMedia("(hover: none) and (pointer: coarse)").matches ||
-        window.innerWidth < 1024 ||
-        ('ontouchstart' in window) ||
-        (navigator.maxTouchPoints > 0);
-      
-      setIsTouchDevice(touchCapable);
-    };
-
-    // Immediate detection on touch interaction
-    const handleTouchStart = () => {
-      setIsTouchDevice(true);
-      window.removeEventListener("touchstart", handleTouchStart);
-    };
-
-    checkTouch();
-    window.addEventListener("resize", checkTouch);
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    
+    document.documentElement.classList.toggle(
+      "has-custom-cursor",
+      shouldRender,
+    );
     return () => {
-      window.removeEventListener("resize", checkTouch);
-      window.removeEventListener("touchstart", handleTouchStart);
+      document.documentElement.classList.remove("has-custom-cursor");
     };
-  }, []);
+  }, [shouldRender]);
 
   useEffect(() => {
-    const cursor = cursorRef.current;
+    const root = rootRef.current;
+    const dot = dotRef.current;
     const ring = ringRef.current;
-    if (!cursor || !ring || isTouchDevice) return;
+    if (!root || !dot || !ring) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const x = e.clientX;
-      const y = e.clientY;
+    root.classList.remove("is-over-input");
+    dot.classList.remove("hover", "golden", "dark-mode");
+    ring.classList.remove("hover", "golden", "dark-mode");
+  }, [pathname]);
 
-      cursor.style.left = `${x}px`;
-      cursor.style.top = `${y}px`;
-      ring.style.left = `${x}px`;
-      ring.style.top = `${y}px`;
+  useGSAP(
+    () => {
+      const root = rootRef.current;
+      const dotTrack = dotTrackRef.current;
+      const ringTrack = ringTrackRef.current;
+      const dot = dotRef.current;
+      const ring = ringRef.current;
 
-      // Smart background detection only for logged out state (Landing Page)
-      // For logged in users, we keep it consistently white except on hover.
-      if (isAuthenticated) {
-        cursor.classList.remove("dark-mode");
-        ring.classList.remove("dark-mode");
+      if (!shouldRender || !root || !dotTrack || !ringTrack || !dot || !ring) {
         return;
       }
 
-      const element = document.elementFromPoint(x, y);
-      if (element) {
-        let isLightBg = false;
-        let isModalContent = false;
-
-        // Modals or specific containers...
-        if (
-          element.closest(".modal-overlay") ||
-          element.closest(".modal-card")
-        ) {
-          isModalContent = true;
-          isLightBg = false;
-        } else if (
-          element.closest(".premium-section-light") ||
-          element.closest(".bg-white") ||
-          element.closest(".bg-gray-50")
-        ) {
-          isLightBg = true;
-        } else if (
-          element.closest(".premium-section-dark") ||
-          element.closest(".premium-hero") ||
-          element.closest(".premium-metrics-section")
-        ) {
-          isLightBg = false;
-        } else {
-          // Fallback check: look at computed color
-          let currentEl: Element | null = element;
-          let bgColor = "rgba(0, 0, 0, 0)";
-
-          while (currentEl) {
-            bgColor = window.getComputedStyle(currentEl).backgroundColor;
-            if (
-              bgColor !== "rgba(0, 0, 0, 0)" &&
-              bgColor !== "transparent" &&
-              bgColor !== ""
-            ) {
-              break;
-            }
-            currentEl = currentEl.parentElement;
-          }
-
-          if (
-            bgColor &&
-            bgColor !== "rgba(0, 0, 0, 0)" &&
-            bgColor !== "transparent"
-          ) {
-            isLightBg = isLightBackground(bgColor);
-          }
-        }
-
-        // Apply dark mode only for light backgrounds
-        if (isLightBg && !isModalContent) {
-          cursor.classList.add("dark-mode");
-          ring.classList.add("dark-mode");
-        } else {
-          cursor.classList.remove("dark-mode");
-          ring.classList.remove("dark-mode");
-        }
-      }
-    };
-
-    const isLightBackground = (color: string): boolean => {
-      const rgb = color.match(/\d+/g);
-      if (!rgb || rgb.length < 3) return false;
-      const brightness =
-        (parseInt(rgb[0]) * 299 +
-          parseInt(rgb[1]) * 587 +
-          parseInt(rgb[2]) * 114) /
-        1000;
-      return brightness > 128;
-    };
-
-    const handleMouseDown = () => {
-      // Force exit hover state on click to prevent stuck cursor on navigation/modal open
-      setIsHovering(false);
-      cursor.classList.remove("hover", "golden");
-      ring.classList.remove("hover", "golden");
-      
-      cursor.classList.add("click");
-      ring.classList.add("click");
-      setTimeout(() => {
-        cursor.classList.remove("click");
-        ring.classList.remove("click");
-      }, 300);
-    };
-
-    // Reset cursor state on pathname change
-    const handlePathChange = () => {
-      setIsHovering(false);
-      cursor.classList.remove("hover", "golden");
-      ring.classList.remove("hover", "golden");
-    };
-    handlePathChange();
-
-    const handleMouseEnter = (e: Event) => {
-      setIsHovering(true);
-      cursor.classList.add("hover");
-      ring.classList.add("hover");
-      const target = e.currentTarget as HTMLElement;
-      if (target?.closest('[data-cursor="golden"]') || target?.getAttribute('data-cursor') === 'golden') {
-        cursor.classList.add("golden");
-        ring.classList.add("golden");
-      }
-    };
-
-    const handleMouseLeave = () => {
-      setIsHovering(false);
-      cursor.classList.remove("hover");
-      ring.classList.remove("hover");
-      cursor.classList.remove("golden");
-      ring.classList.remove("golden");
-    };
-
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mousedown", handleMouseDown);
-
-    const updateHoverElements = () => {
-      const hoverElements = document.querySelectorAll(
-        "a, button, input, textarea, select, [role='button'], .interactive-orb",
-      );
-      hoverElements.forEach((el) => {
-        el.addEventListener("mouseenter", handleMouseEnter);
-        el.addEventListener("mouseleave", handleMouseLeave);
+      const moveDotX = gsap.quickTo(dotTrack, "x", {
+        duration: 0.12,
+        ease: "power3.out",
       });
-    };
+      const moveDotY = gsap.quickTo(dotTrack, "y", {
+        duration: 0.12,
+        ease: "power3.out",
+      });
+      const moveRingX = gsap.quickTo(ringTrack, "x", {
+        duration: 0.25,
+        ease: "power3.out",
+      });
+      const moveRingY = gsap.quickTo(ringTrack, "y", {
+        duration: 0.25,
+        ease: "power3.out",
+      });
 
-    updateHoverElements();
-    const observer = new MutationObserver(updateHoverElements);
-    observer.observe(document.body, { childList: true, subtree: true });
+      let clickTimer: ReturnType<typeof setTimeout> | null = null;
 
-    return () => {
-      document.removeEventListener("mousemove", handleMouseMove);
-      document.removeEventListener("mousedown", handleMouseDown);
-      observer.disconnect();
-    };
-  }, [isAuthenticated, pathname, isTouchDevice]);
+      const handleMouseMove = (e: MouseEvent) => {
+        root.classList.add("is-visible");
+        moveDotX(e.clientX);
+        moveDotY(e.clientY);
+        moveRingX(e.clientX);
+        moveRingY(e.clientY);
 
-  // Don't render cursor on touch/mobile devices
-  if (isTouchDevice) return null;
+        const target = e.target instanceof Element ? e.target : null;
+        const themeEl = target?.closest<HTMLElement>("[data-cursor-theme]");
+        const isLight = themeEl?.dataset.cursorTheme === "light";
+
+        dot.classList.toggle("dark-mode", isLight);
+        ring.classList.toggle("dark-mode", isLight);
+      };
+
+      const handleMouseOver = (e: MouseEvent) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) return;
+
+        const isOverInput = Boolean(target.closest(FORM_INPUT_SELECTOR));
+        root.classList.toggle("is-over-input", isOverInput);
+
+        if (isOverInput) {
+          dot.classList.remove("hover", "golden");
+          ring.classList.remove("hover", "golden");
+          return;
+        }
+
+        const interactive = target.closest<HTMLElement>(INTERACTIVE_SELECTOR);
+        const isHover = Boolean(interactive);
+        const isGolden = interactive?.dataset.cursor === "golden";
+
+        dot.classList.toggle("hover", isHover);
+        ring.classList.toggle("hover", isHover);
+        dot.classList.toggle("golden", isGolden);
+        ring.classList.toggle("golden", isGolden);
+      };
+
+      const handleMouseOut = (e: MouseEvent) => {
+        if (e.relatedTarget === null) {
+          root.classList.remove("is-visible", "is-over-input");
+          dot.classList.remove("hover", "golden");
+          ring.classList.remove("hover", "golden");
+        }
+      };
+
+      const handleMouseDown = () => {
+        dot.classList.remove("hover", "golden");
+        ring.classList.remove("hover", "golden");
+        dot.classList.add("click");
+        ring.classList.add("click");
+
+        if (clickTimer) clearTimeout(clickTimer);
+        clickTimer = setTimeout(() => {
+          dot.classList.remove("click");
+          ring.classList.remove("click");
+          clickTimer = null;
+        }, 300);
+      };
+
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseover", handleMouseOver);
+      document.addEventListener("mouseout", handleMouseOut);
+      document.addEventListener("mousedown", handleMouseDown);
+
+      return () => {
+        document.removeEventListener("mousemove", handleMouseMove);
+        document.removeEventListener("mouseover", handleMouseOver);
+        document.removeEventListener("mouseout", handleMouseOut);
+        document.removeEventListener("mousedown", handleMouseDown);
+        if (clickTimer) clearTimeout(clickTimer);
+      };
+    },
+    { scope: rootRef, dependencies: [shouldRender] },
+  );
+
+  if (!shouldRender) return null;
 
   return (
-    <>
-      <div ref={cursorRef} className="premium-cursor">
-        {isHovering && (
+    <div ref={rootRef} className="premium-cursor-layer" aria-hidden="true">
+      <div ref={dotTrackRef} className="premium-cursor-track">
+        <div ref={dotRef} className="premium-cursor">
           <svg
+            className="premium-cursor-icon"
             width="20"
             height="20"
             viewBox="0 0 24 24"
             fill="#f5c842"
-            style={{
-              filter: "drop-shadow(0 0 5px rgba(245,200,66,0.85))",
-              pointerEvents: "none",
-              transform: "translate(-2px, -2px)"
-            }}
           >
-            {/* Premium Mouse Pointer Cursor */}
             <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.83-4.83 2.3 5.42c.1.23.36.33.59.23l2.42-1.03c.23-.1.33-.36.23-.59l-2.35-5.54 6.33.61c.32.03.52-.34.33-.6l-15.15-15.6c-.23-.24-.6-.08-.6.23z" />
           </svg>
-        )}
+        </div>
       </div>
-      <div ref={ringRef} className="premium-cursor-ring" />
-    </>
+      <div
+        ref={ringTrackRef}
+        className="premium-cursor-track premium-cursor-ring-track"
+      >
+        <div ref={ringRef} className="premium-cursor-ring" />
+      </div>
+    </div>
   );
 }

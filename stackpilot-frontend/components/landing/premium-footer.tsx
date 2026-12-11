@@ -18,6 +18,7 @@ export function PremiumFooter() {
   return (
     <footer
       className="premium-section-dark"
+      data-cursor-theme="dark"
       style={{ padding: "80px 60px 40px" }}
     >
       <div className="premium-footer-content">

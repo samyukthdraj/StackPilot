@@ -71,7 +71,11 @@ export function PremiumMarquee() {
   );
 
   return (
-    <section ref={sectionRef} className="premium-metrics-section">
+    <section
+      ref={sectionRef}
+      className="premium-metrics-section"
+      data-cursor-theme="dark"
+    >
       <div className="premium-container">
         <div className="metrics-grid">
           {metrics.map((metric, index) => (

@@ -114,16 +114,22 @@ export function PremiumFeatures() {
 
   useGSAP(
     () => {
-      const tabImage = tiltCardRef.current;
-      if (transitionTick === 0 || prefersReducedMotion || !tabImage) return;
+      if (transitionTick === 0) return;
 
-      gsap.fromTo(
-        tabImage,
-        { opacity: 0.2, scale: 1.03 },
-        { opacity: 1, scale: 1, duration: 0.5, ease: "power2.out" },
-      );
+      const tabImage = tiltCardRef.current;
+      if (!tabImage) return;
+
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(
+          tabImage,
+          { opacity: 0.2, scale: 1.03 },
+          { opacity: 1, scale: 1, duration: 0.5, ease: "power2.out" },
+        );
+      });
     },
-    { scope: sectionRef, dependencies: [transitionTick, prefersReducedMotion] },
+    { scope: sectionRef, dependencies: [transitionTick] },
   );
 
   const handleTabClick = (index: number) => {
@@ -142,25 +148,41 @@ export function PremiumFeatures() {
       ref={sectionRef}
       className="premium-feature-tabs premium-section-light"
       id="features"
+      data-cursor-theme="light"
     >
       <div className="premium-container">
         <div className="premium-tabs-container">
-          <div className="premium-tab-list">
+          <div
+            className="premium-tab-list"
+            role="tablist"
+            aria-label="Platform capabilities"
+          >
             {features.map((feature, index) => (
-              <div
+              <button
                 key={index}
+                type="button"
+                role="tab"
+                id={`feature-tab-${index}`}
+                aria-selected={activeTab === index}
+                aria-controls="feature-panel"
                 className={`premium-tab-item tab-item ${activeTab === index ? "active" : ""}`}
                 onClick={() => handleTabClick(index)}
               >
-                <div className="premium-tab-title">{feature.title}</div>
-                <div className="premium-tab-description">
+                <span className="premium-tab-title block">{feature.title}</span>
+                <span className="premium-tab-description block">
                   {feature.description}
-                </div>
-              </div>
+                </span>
+              </button>
             ))}
           </div>
 
-          <div ref={tiltCardRef} className="premium-tab-image tilt-card">
+          <div
+            ref={tiltCardRef}
+            id="feature-panel"
+            role="tabpanel"
+            aria-labelledby={`feature-tab-${activeTab}`}
+            className="premium-tab-image tilt-card"
+          >
             <div
               style={{
                 width: "100%",

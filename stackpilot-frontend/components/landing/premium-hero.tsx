@@ -46,7 +46,7 @@ export function PremiumHero({ onGetStarted, onWatchDemo }: PremiumHeroProps) {
   );
 
   return (
-    <section ref={sectionRef} className="premium-hero">
+    <section ref={sectionRef} className="premium-hero" data-cursor-theme="dark">
       <div className="premium-hero-content">
         <h1 className="premium-headline-large premium-hero-headline">
           {HEADLINE_WORDS.map((word, index) => (

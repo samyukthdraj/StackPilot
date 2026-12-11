@@ -240,7 +240,10 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
       {showLogin && (
         <div
           className="fixed inset-0 z-9999 flex items-center justify-center p-4 modal-overlay"
-          style={{ cursor: "auto !important" }}
+          data-cursor-theme="dark"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Login to StackPilot"
           onClick={() => setShowLogin(false)}
         >
           <div className="modal-background-effects">
@@ -250,11 +253,12 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
           <div
             data-lenis-prevent
             className="w-full max-w-md max-h-[90vh] overflow-y-auto"
-            style={{ cursor: "auto" }}
             onClick={(e) => e.stopPropagation()}
           >
             <Card className="p-2 relative modal-card animate-in">
               <button
+                type="button"
+                aria-label="Close login modal"
                 onClick={() => setShowLogin(false)}
                 className="absolute top-6 right-6 p-1 hover:bg-gray-800 rounded-full z-50 text-gray-400 hover:text-gray-200 transition-colors"
               >
@@ -263,6 +267,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
+                  aria-hidden="true"
                 >
                   <path
                     strokeLinecap="round"
@@ -427,7 +432,10 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
       {showRegister && (
         <div
           className="fixed inset-0 z-9999 flex items-center justify-center p-4 modal-overlay"
-          style={{ cursor: "auto" }}
+          data-cursor-theme="dark"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create StackPilot account"
           onClick={() => setShowRegister(false)}
         >
           <div className="modal-background-effects">
@@ -441,6 +449,8 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
           >
             <Card className="p-2 relative modal-card animate-in">
               <button
+                type="button"
+                aria-label="Close registration modal"
                 onClick={() => setShowRegister(false)}
                 className="absolute top-6 right-6 p-1 hover:bg-gray-800 rounded-full z-50 text-gray-400 hover:text-gray-200 transition-colors"
               >
@@ -449,6 +459,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
+                  aria-hidden="true"
                 >
                   <path
                     strokeLinecap="round"
@@ -646,7 +657,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
       )}
 
       {/* Main Content Rendered within Navbar and Footer bounds */}
-      <main className="flex-1 w-full flex flex-col relative">
+      <main id="main" tabIndex={-1} className="flex-1 w-full flex flex-col relative">
           {pathname !== "/" && (
             <div className="relative md:absolute top-0 md:top-24 left-0 md:left-12 z-50 px-4 pt-16 pb-2 md:pt-0 md:pb-0 md:px-0">
               <Link

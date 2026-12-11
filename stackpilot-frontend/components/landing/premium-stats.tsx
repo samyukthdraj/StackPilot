@@ -64,6 +64,7 @@ export function PremiumStats() {
     <section
       ref={sectionRef}
       className="premium-stats-section premium-section-dark"
+      data-cursor-theme="dark"
     >
       <div className="premium-container">
         <div className="premium-stats-grid">

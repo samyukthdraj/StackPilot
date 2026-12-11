@@ -43,7 +43,11 @@ export function PremiumCTA({ onGetStarted }: PremiumCTAProps) {
   );
 
   return (
-    <section ref={sectionRef} className="premium-hero premium-section-dark">
+    <section
+      ref={sectionRef}
+      className="premium-hero premium-section-dark"
+      data-cursor-theme="dark"
+    >
       <div className="premium-container premium-text-center">
         <h2 className="premium-headline-large premium-mb-60">
           Ready to Accelerate Your Career?

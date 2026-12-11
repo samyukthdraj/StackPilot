@@ -10,66 +10,81 @@
 }
 
 .premium-page {
-  cursor: none !important;
   background: var(--color-dark);
   color: var(--color-light);
   font-family: var(--font-body);
 }
 
-.premium-theme,
-.premium-theme *,
-.premium-theme a,
-.premium-theme button,
-.premium-theme input,
-.premium-theme textarea,
-.premium-theme select,
-.premium-theme [class*="cursor-"] {
-  cursor: none !important;
+html.has-custom-cursor body,
+html.has-custom-cursor a,
+html.has-custom-cursor button,
+html.has-custom-cursor [role="button"],
+html.has-custom-cursor [role="tab"],
+html.has-custom-cursor [data-cursor],
+html.has-custom-cursor .interactive-orb {
+  cursor: none;
 }
 
-/* On touch/mobile devices, restore default cursor */
-@media (hover: none) and (pointer: coarse) {
-  .premium-theme,
-  .premium-theme *,
-  .premium-page,
-  .premium-page *,
-  .premium-global-wrapper,
-  .premium-global-wrapper * {
-    cursor: auto !important;
-  }
-  .premium-cursor,
-  .premium-cursor-ring {
-    display: none !important;
-  }
+html.has-custom-cursor input,
+html.has-custom-cursor textarea,
+html.has-custom-cursor [contenteditable] {
+  cursor: text;
 }
 
-.premium-page * {
-  cursor: none !important;
-}
-
-.premium-page a,
-.premium-page button,
-.premium-page input,
-.premium-page textarea,
-.premium-page select {
-  cursor: none !important;
+html.has-custom-cursor select {
+  cursor: pointer;
 }
 
 /* Custom Cursor */
-.premium-cursor {
+.premium-cursor-layer {
   position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10000;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.premium-cursor-layer.is-visible {
+  opacity: 1;
+}
+
+.premium-cursor-layer.is-visible.is-over-input {
+  opacity: 0;
+}
+
+.premium-cursor-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.premium-cursor-ring-track {
+  z-index: 9999;
+}
+
+.premium-cursor {
   width: 12px;
   height: 12px;
   background: #f5f0e8;
   border-radius: 50%;
   pointer-events: none;
-  z-index: 10000;
-  transition: all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  will-change: transform;
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+.premium-cursor-icon {
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
 .premium-cursor.dark-mode {
@@ -77,16 +92,16 @@
 }
 
 .premium-cursor-ring {
-  position: fixed;
   width: 40px;
   height: 40px;
   border: 2px solid #f5f0e8;
   border-radius: 50%;
   pointer-events: none;
-  z-index: 9999;
-  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  will-change: transform;
   transform: translate(-50%, -50%);
+  transition:
+    transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    border-color 0.2s ease,
+    opacity 0.2s ease;
 }
 
 .premium-cursor-ring.dark-mode {
@@ -95,20 +110,18 @@
 
 .premium-cursor.hover {
   background: transparent;
-  transform: translate(-50%, -50%);
-  box-shadow: none;
-  width: 22px;
-  height: 22px;
+}
+
+.premium-cursor.hover .premium-cursor-icon {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .premium-cursor-ring.hover {
-  width: 52px;
-  height: 52px;
+  transform: translate(-50%, -50%) scale(1.3);
   border-color: #f5c842;
   opacity: 0.7;
-  box-shadow: 0 0 14px rgba(245, 200, 66, 0.2);
 }
-
 
 .premium-cursor.click {
   animation: cursorClick 0.3s ease;
@@ -187,7 +200,8 @@
 }
 
 .premium-btn-light:hover {
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-dark);
 }
 
 .premium-btn-outline {
@@ -321,7 +335,8 @@
 }
 
 .premium-navbar.scrolled .premium-btn-light:hover {
-  background: #1a1a1a;
+  background: var(--color-accent);
+  color: var(--color-dark);
 }
 
 .premium-navbar.scrolled .premium-btn-outline {
@@ -331,7 +346,8 @@
 }
 
 .premium-navbar.scrolled .premium-btn-outline:hover {
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-dark);
   border-color: var(--color-accent);
 }
 
@@ -381,7 +397,7 @@
   width: 200px;
   height: 200px;
   will-change: transform;
-  cursor: pointer !important;
+  cursor: pointer;
 }
 
 .orb-inner {
@@ -398,7 +414,7 @@
     0 0 60px rgba(245, 196, 66, 0.6),
     0 0 120px rgba(245, 196, 66, 0.3);
   animation: orbFloat 4s ease-in-out infinite;
-  transition: all 0.3s ease;
+  transition: transform 0.3s ease;
 }
 
 .interactive-orb:hover .orb-inner {
@@ -594,9 +610,15 @@
 }
 
 .premium-tab-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: none;
   padding: 30px 0;
   border-bottom: 2px solid rgba(13, 13, 13, 0.1);
-  transition: all 0.3s ease;
+  transition: border-color 0.3s ease;
+  cursor: pointer;
 }
 
 .premium-tab-item.active {
@@ -688,7 +710,7 @@
   font-family: var(--font-display);
   font-size: 72px;
   font-weight: 900;
-  opacity: 0.3;
+  color: #6f6a62;
   min-width: 100px;
 }
 
@@ -765,13 +787,13 @@
   }
 }
 
-/* Global cursor styles */
+/* Global wrapper layout */
 .premium-global-wrapper {
   min-height: 100vh;
 }
 
-.premium-global-wrapper * {
-  cursor: none !important;
+#main {
+  scroll-margin-top: 80px;
 }
 
 @media (max-width: 768px) {
@@ -852,9 +874,10 @@
   }
 
   /* Hide cursor on mobile */
+  .premium-cursor-layer,
   .premium-cursor,
   .premium-cursor-ring {
-    display: none !important;
+    display: none;
   }
 
   /* Force light navbar when menu is open */
@@ -875,21 +898,6 @@
   .premium-tabs-container {
     gap: 60px;
   }
-}
-
-/* Modal cursor override */
-.premium-page .fixed.z-9999,
-.premium-page .fixed.z-9999 *,
-.premium-page input,
-.premium-page textarea {
-  cursor: none !important;
-}
-
-.premium-theme .fixed.z-9999,
-.premium-theme .fixed.z-9999 *,
-.premium-theme input,
-.premium-theme textarea {
-  cursor: none !important;
 }
 
 /* Modal Overlay Styling */
@@ -947,7 +955,7 @@
 
 .modal-card input::placeholder,
 .modal-card textarea::placeholder {
-  color: rgba(245, 240, 232, 0.4) !important;
+  color: rgba(245, 240, 232, 0.65);
 }
 
 .modal-card input:focus,
@@ -989,8 +997,15 @@
     animation: none;
   }
 
+  .orb-pulse {
+    opacity: 0.35;
+  }
+
+  .premium-cursor-layer,
   .premium-cursor,
+  .premium-cursor-icon,
   .premium-cursor-ring,
+  .orb-inner,
   .premium-btn-pill,
   .premium-navbar,
   .premium-logo,

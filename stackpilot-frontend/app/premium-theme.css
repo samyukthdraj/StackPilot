@@ -24,17 +24,31 @@
   background: #0d0d0d;
   color: #f5f0e8;
   font-family: "Inter", sans-serif;
-  cursor: none !important;
 }
 
-.premium-theme * {
-  cursor: none !important;
+.skip-to-content,
+.premium-theme .skip-to-content {
+  position: fixed;
+  left: -9999px;
+  top: 1rem;
+  z-index: 10001;
+  padding: 0.75rem 1.25rem;
+  border-radius: 9999px;
+  background: #f5c842;
+  color: #0d0d0d;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
 }
 
-.premium-theme input,
-.premium-theme textarea,
-.premium-theme select {
-  cursor: none !important;
+.skip-to-content:focus,
+.skip-to-content:focus-visible,
+.premium-theme .skip-to-content:focus,
+.premium-theme .skip-to-content:focus-visible {
+  left: 1rem;
+  outline: 2px solid #f5c842;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #0d0d0d;
 }
 
 /* Override Tailwind colors */
@@ -92,7 +106,7 @@
 
 .premium-theme input::placeholder,
 .premium-theme textarea::placeholder {
-  color: #666;
+  color: #9a9488;
 }
 
 .premium-theme input:focus,
@@ -111,6 +125,38 @@
 
 .premium-theme a:hover {
   opacity: 0.8;
+}
+
+.premium-theme .premium-section-light a {
+  color: #7a5c00;
+}
+
+.premium-theme .premium-navbar.scrolled a {
+  color: #0d0d0d;
+}
+
+.premium-theme .premium-tab-item:hover {
+  transform: none;
+}
+
+.premium-theme a:focus-visible,
+.premium-theme button:focus-visible,
+.premium-theme [role="button"]:focus-visible,
+.premium-theme [role="tab"]:focus-visible,
+.premium-theme [tabindex]:focus-visible {
+  outline: 2px solid #f5c842;
+  outline-offset: 2px;
+}
+
+.premium-theme .premium-section-light a:focus-visible,
+.premium-theme .premium-section-light button:focus-visible,
+.premium-theme .premium-section-light [role="button"]:focus-visible,
+.premium-theme .premium-section-light [role="tab"]:focus-visible,
+.premium-theme .premium-navbar.scrolled a:focus-visible,
+.premium-theme .premium-navbar.scrolled button:focus-visible {
+  outline: 2px solid #f5c842;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #0d0d0d;
 }
 
 /* Headings */
@@ -229,7 +275,7 @@ body {
 
 /* Link transitions */
 .premium-theme a {
-  transition: all 0.2s ease-in-out;
+  transition: opacity 0.2s ease-in-out;
 }
 
 /* Route change animations */
@@ -253,6 +299,17 @@ body {
   .premium-theme main {
     animation: none !important;
     transition: none !important;
+  }
+
+  .premium-theme button,
+  .premium-theme .btn,
+  .premium-theme a {
+    transition: none;
+  }
+
+  .premium-theme button:hover,
+  .premium-theme .btn:hover {
+    transform: none;
   }
 }
 

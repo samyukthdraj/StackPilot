@@ -107,6 +107,9 @@ export default function RootLayout({
         className={`${inter.variable} ${calSans.variable} ${jetbrainsMono.variable} font-sans premium-theme`}
       >
         <MotionProvider>
+          <a href="#main" className="skip-to-content">
+            Skip to content
+          </a>
           <PageTransition />
           <GlobalPremiumWrapper>
             <TooltipProvider>
