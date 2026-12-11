@@ -110,6 +110,7 @@ function getServerCapabilities(): ClientCapabilities {
 
 interface WordsMatterFilmProps {
   debugMode: boolean;
+  debugFallbackReason?: string | null;
   onGetStarted: () => void;
   onSkipToFeatures: () => void;
   renderScenes?: FilmStageProps["renderScenes"];
@@ -117,6 +118,7 @@ interface WordsMatterFilmProps {
 
 export function WordsMatterFilm({
   debugMode,
+  debugFallbackReason,
   onGetStarted,
   onSkipToFeatures,
   renderScenes,
@@ -193,11 +195,13 @@ export function WordsMatterFilm({
   >([-0.35, 0.1, 6.85]);
 
   const activeTier = tierOverride ?? caps.initialTier;
-  const fallbackReason = prefersReducedMotion
-    ? "prefers-reduced-motion"
-    : contextLost
-      ? "webglcontextlost"
-      : caps.blockReason;
+  const fallbackReason =
+    debugFallbackReason ||
+    (prefersReducedMotion
+      ? "prefers-reduced-motion"
+      : contextLost
+        ? "webglcontextlost"
+        : caps.blockReason);
 
   // Read ResizeObserver --nav-h updates from PremiumNavbar
   useEffect(() => {
@@ -223,6 +227,7 @@ export function WordsMatterFilm({
       const rootEl = document.documentElement;
       if (fallbackReason) {
         delete rootEl.dataset.filmActive;
+        delete rootEl.dataset.filmFull;
         delete rootEl.dataset.filmNavForced;
         delete rootEl.dataset.filmProgress;
         window.dispatchEvent(
@@ -559,11 +564,13 @@ export function WordsMatterFilm({
 
   if (fallbackReason) {
     return (
-      <FilmFallback
-        reason={fallbackReason}
-        onGetStarted={onGetStarted}
-        onSeeFeatures={onSkipToFeatures}
-      />
+      <div id="how-it-works">
+        <FilmFallback
+          reason={fallbackReason}
+          onGetStarted={onGetStarted}
+          onSeeFeatures={onSkipToFeatures}
+        />
+      </div>
     );
   }
 

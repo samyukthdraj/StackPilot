@@ -32,9 +32,14 @@ const WordsMatterFilm = dynamic(
 interface FilmFlags {
   enabled: boolean;
   debug: boolean;
+  debugFallback: string | null;
 }
 
-const DEFAULT_FILM_FLAGS: FilmFlags = { enabled: false, debug: false };
+const DEFAULT_FILM_FLAGS: FilmFlags = {
+  enabled: process.env.NEXT_PUBLIC_FILM !== "0",
+  debug: false,
+  debugFallback: null,
+};
 let lastSearchKey = "";
 let cachedFlags: FilmFlags = DEFAULT_FILM_FLAGS;
 
@@ -43,28 +48,30 @@ function subscribeFilmFlags() {
 }
 
 function getClientFilmFlags(): FilmFlags {
-  const envEnabled = process.env.NEXT_PUBLIC_FILM === "1";
+  const envDisabled = process.env.NEXT_PUBLIC_FILM === "0";
   if (typeof window === "undefined") {
-    return envEnabled ? { enabled: true, debug: false } : DEFAULT_FILM_FLAGS;
+    return envDisabled
+      ? { enabled: false, debug: false, debugFallback: null }
+      : DEFAULT_FILM_FLAGS;
   }
 
-  const key = `${envEnabled ? "1" : "0"}|${window.location.search}`;
+  const key = `${envDisabled ? "0" : "1"}|${window.location.search}`;
   if (key === lastSearchKey) return cachedFlags;
 
   const params = new URLSearchParams(window.location.search);
   const filmValues = params.getAll("film");
-  const enabled = envEnabled || filmValues.includes("on");
+  const urlDisabled = filmValues.includes("off");
+  const enabled = !envDisabled && !urlDisabled;
   const debug = filmValues.includes("debug") || params.get("debug") === "1";
+  const debugFallback = debug ? params.get("fallback") : null;
 
   lastSearchKey = key;
-  cachedFlags = { enabled, debug };
+  cachedFlags = { enabled, debug, debugFallback };
   return cachedFlags;
 }
 
 function getServerFilmFlags(): FilmFlags {
-  return process.env.NEXT_PUBLIC_FILM === "1"
-    ? { enabled: true, debug: false }
-    : DEFAULT_FILM_FLAGS;
+  return DEFAULT_FILM_FLAGS;
 }
 
 export function PremiumLandingContainer() {
@@ -98,6 +105,7 @@ export function PremiumLandingContainer() {
         {filmFlags.enabled ? (
           <WordsMatterFilm
             debugMode={filmFlags.debug}
+            debugFallbackReason={filmFlags.debugFallback}
             onGetStarted={handleGetStarted}
             onSkipToFeatures={handleSkipToFeatures}
           />

@@ -151,6 +151,118 @@ export function FilmFallback({
               })}
             </svg>
           </article>
+
+          <article className="film-fallback-chapter">
+            <div>
+              <p className="film-chapter-eyebrow">03 — MATCHED JOB WALL</p>
+              <h2 className="film-fallback-title">
+                Your signal reads a wall of roles
+              </h2>
+              <p className="film-chapter-body">
+                Weighted resume columns dock into five Example listings, scoring
+                each fit by experience 50%, skills 30%, keywords 15%, and recency
+                5%.
+              </p>
+            </div>
+            <svg
+              className="film-fallback-svg"
+              viewBox="0 0 260 150"
+              aria-hidden="true"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="258"
+                height="148"
+                rx="6"
+                fill="#111111"
+                stroke="#f5c842"
+                strokeOpacity="0.22"
+              />
+              <rect x="26" y="28" width="34" height="92" rx="3" fill="#211f1b" stroke="#5a5346" strokeWidth="1" />
+              <rect x="68" y="26" width="34" height="96" rx="3" fill="#2c2822" stroke="#6f6654" strokeWidth="1" />
+              <rect x="111" y="18" width="40" height="112" rx="3" fill="#f5f0e8" stroke="#f5c842" strokeWidth="2.5" />
+              <rect x="160" y="26" width="34" height="96" rx="3" fill="#2c2822" stroke="#6f6654" strokeWidth="1" />
+              <rect x="202" y="28" width="34" height="92" rx="3" fill="#211f1b" stroke="#5a5346" strokeWidth="1" />
+              <rect x="107" y="34" width="4" height="10" rx="1" fill="#f5c842" />
+              <rect x="107" y="48" width="4" height="8" rx="1" fill="#f5c842" />
+              <rect x="107" y="60" width="4" height="7" rx="1" fill="#f5c842" />
+              <rect x="107" y="71" width="4" height="5" rx="1" fill="#fff2c2" />
+              <rect x="117" y="24" width="28" height="11" rx="2" fill="#0d0d0d" />
+              <text
+                x="131"
+                y="32"
+                textAnchor="middle"
+                fill="#f5c842"
+                fontSize="7"
+                fontWeight="700"
+              >
+                92%
+              </text>
+              <line x1="118" y1="44" x2="144" y2="44" stroke="#8a6a00" strokeWidth="2" />
+              <line x1="118" y1="53" x2="139" y2="53" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
+              <line x1="118" y1="62" x2="143" y2="62" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
+              <line x1="118" y1="71" x2="136" y2="71" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
+              <line x1="16" y1="112" x2="111" y2="86" stroke="#f5c842" strokeOpacity="0.45" strokeWidth="1.2" />
+              <line x1="16" y1="116" x2="111" y2="102" stroke="#fff2c2" strokeOpacity="0.35" strokeWidth="1" />
+            </svg>
+          </article>
+
+          <article className="film-fallback-chapter">
+            <div>
+              <p className="film-chapter-eyebrow">04 — INTO THE CREAM HALL</p>
+              <h2 className="film-fallback-title">
+                The matched door opens into the hall
+              </h2>
+              <p className="film-chapter-body">
+                Stepping through brings clarity: inspect the 6-category ATS
+                ring, weighted match bars, and missing-skill gaps with Saved,
+                Pending, and Applied tracking below.
+              </p>
+            </div>
+            <svg
+              className="film-fallback-svg"
+              viewBox="0 0 260 150"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="fallbackDoorWash" x1="0%" y1="50%" x2="100%" y2="50%">
+                  <stop offset="0%" stopColor="#0d0d0d" />
+                  <stop offset="38%" stopColor="#e9b84a" />
+                  <stop offset="100%" stopColor="#f5f0e8" />
+                </linearGradient>
+              </defs>
+              <rect
+                x="1"
+                y="1"
+                width="258"
+                height="148"
+                rx="6"
+                fill="url(#fallbackDoorWash)"
+                stroke="#f5c842"
+                strokeOpacity="0.28"
+              />
+              <rect x="10" y="8" width="60" height="134" rx="2" fill="#0d0d0d" fillOpacity="0.92" />
+              <polygon
+                points="70,22 110,12 110,136 70,128"
+                fill="#1f1c16"
+                stroke="#f5c842"
+                strokeWidth="2"
+              />
+              <line x1="148" y1="22" x2="148" y2="128" stroke="#0d0d0d" strokeOpacity="0.16" strokeWidth="1" />
+              <circle cx="202" cy="75" r="28" fill="none" stroke="#0d0d0d" strokeOpacity="0.14" strokeWidth="7" />
+              <circle
+                cx="202"
+                cy="75"
+                r="28"
+                fill="none"
+                stroke="#8a6a00"
+                strokeWidth="7"
+                strokeDasharray="68 18 34 14 24 20"
+              />
+              <circle cx="202" cy="75" r="14" fill="#f5f0e8" />
+            </svg>
+          </article>
         </div>
       </div>
     </section>
