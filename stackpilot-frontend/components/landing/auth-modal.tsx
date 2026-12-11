@@ -175,7 +175,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
     <div className="flex flex-col space-y-6 pt-4">
       <div className="grid grid-cols-3 gap-3">
         <div className="flex flex-col items-center gap-2">
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+          <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
             Google
           </span>
           <Button
@@ -193,7 +193,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
           </Button>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+          <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
             GitHub
           </span>
           <Button
@@ -211,7 +211,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
           </Button>
         </div>
         <div className="flex flex-col items-center gap-2">
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+          <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
             Microsoft
           </span>
           <Button
@@ -235,7 +235,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
           <span className="w-full border-t border-[#2a2a2a]" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#1a1a1a] px-3 text-gray-500 tracking-widest font-medium">
+          <span className="bg-[#1a1a1a] px-3 text-[#a0a0a0] tracking-widest font-medium">
             Or continue with email
           </span>
         </div>
@@ -313,7 +313,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
               {error && (
                 <div
                   role="alert"
-                  className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm"
+                  className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
                 >
                   {error}
                 </div>
@@ -414,7 +414,7 @@ export function AuthModal({ mode, onModeChange }: AuthModalProps) {
               {error && (
                 <div
                   role="alert"
-                  className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm"
+                  className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
                 >
                   {error}
                 </div>

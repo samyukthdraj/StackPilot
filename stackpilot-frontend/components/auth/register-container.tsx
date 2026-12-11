@@ -151,7 +151,7 @@ export function RegisterContainer() {
           <div className="flex flex-col space-y-6 pt-4">
             <div className="grid grid-cols-3 gap-3">
               <div className="flex flex-col items-center gap-2">
-                <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
                   Google
                 </span>
                 <Button
@@ -165,7 +165,7 @@ export function RegisterContainer() {
                 </Button>
               </div>
               <div className="flex flex-col items-center gap-2">
-                <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
                   GitHub
                 </span>
                 <Button
@@ -179,7 +179,7 @@ export function RegisterContainer() {
                 </Button>
               </div>
               <div className="flex flex-col items-center gap-2">
-                <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                <span className="text-[10px] text-[#a0a0a0] uppercase tracking-widest font-bold">
                   Microsoft
                 </span>
                 <Button
@@ -199,7 +199,7 @@ export function RegisterContainer() {
                 <span className="w-full border-t border-[#2a2a2a]" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-[#1a1a1a] px-3 text-gray-500 tracking-widest font-medium">
+                <span className="bg-[#1a1a1a] px-3 text-[#a0a0a0] tracking-widest font-medium">
                   Or continue with email
                 </span>
               </div>
@@ -210,7 +210,7 @@ export function RegisterContainer() {
         <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-6">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm flex items-center gap-2 mb-2">
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2 mb-2">
                 <LordiconWrapper
                   icon={animations.error}
                   size={24}
@@ -232,7 +232,7 @@ export function RegisterContainer() {
                 autoComplete="off"
               />
               {errors.name && (
-                <p className="text-sm text-red-500">{errors.name.message}</p>
+                <p className="text-sm text-red-400">{errors.name.message}</p>
               )}
             </div>
 
@@ -247,7 +247,7 @@ export function RegisterContainer() {
                 autoComplete="off"
               />
               {errors.email && (
-                <p className="text-sm text-red-500">{errors.email.message}</p>
+                <p className="text-sm text-red-400">{errors.email.message}</p>
               )}
             </div>
 
@@ -271,7 +271,7 @@ export function RegisterContainer() {
                 </button>
               </div>
               {errors.password && (
-                <p className="text-sm text-red-500">
+                <p className="text-sm text-red-400">
                   {errors.password.message}
                 </p>
               )}
@@ -288,7 +288,7 @@ export function RegisterContainer() {
                 autoComplete="new-password"
               />
               {errors.confirmPassword && (
-                <p className="text-sm text-red-500">
+                <p className="text-sm text-red-400">
                   {errors.confirmPassword.message}
                 </p>
               )}
@@ -306,7 +306,7 @@ export function RegisterContainer() {
                   <LordiconWrapper
                     icon={animations.loading}
                     size={24}
-                    color="#FFFFFF"
+                    color="#0d0d0d"
                     state="loop"
                   />
                   <span>Creating account...</span>

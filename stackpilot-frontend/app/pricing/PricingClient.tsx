@@ -49,7 +49,7 @@ export default function PricingClient() {
                 Everything live in StackPilot today with transparent free-tier limits.
               </p>
               <div className="text-4xl font-bold text-white mb-6">
-                $0<span className="text-lg text-gray-500 font-normal">/mo</span>
+                $0<span className="text-lg text-gray-400 font-normal">/mo</span>
               </div>
               <ul className="space-y-4 mb-8 flex-1">
                 {basicFeatures.map((feature) => (
@@ -104,7 +104,7 @@ export default function PricingClient() {
               <button
                 type="button"
                 disabled
-                className="w-full py-3 rounded-lg bg-[#f5c842]/50 text-[#111] font-medium cursor-not-allowed"
+                className="w-full py-3 rounded-lg bg-[#f5c842]/75 text-[#0d0d0d] font-medium cursor-not-allowed"
               >
                 Coming Soon
               </button>

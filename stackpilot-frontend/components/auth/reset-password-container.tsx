@@ -127,7 +127,7 @@ export function ResetPasswordContainer() {
 
         {success ? (
           <CardContent className="space-y-6 pb-6">
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-600 px-6 py-8 rounded-lg text-center flex flex-col items-center gap-4">
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-6 py-8 rounded-lg text-center flex flex-col items-center gap-4">
               <LordiconWrapper
                 icon={animations.check}
                 size={48}
@@ -150,7 +150,7 @@ export function ResetPasswordContainer() {
           <form onSubmit={handleSubmit(onSubmit)}>
             <CardContent className="space-y-6">
               {error && (
-                <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm flex items-center gap-2 mb-2">
+                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2 mb-2">
                   <LordiconWrapper
                     icon={animations.error}
                     size={24}
@@ -183,7 +183,7 @@ export function ResetPasswordContainer() {
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="text-sm text-red-500">
+                  <p className="text-sm text-red-400">
                     {errors.password.message}
                   </p>
                 )}
@@ -211,7 +211,7 @@ export function ResetPasswordContainer() {
                   </button>
                 </div>
                 {errors.confirmPassword && (
-                  <p className="text-sm text-red-500">
+                  <p className="text-sm text-red-400">
                     {errors.confirmPassword.message}
                   </p>
                 )}

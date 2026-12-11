@@ -179,8 +179,26 @@
 .premium-theme h4,
 .premium-theme h5,
 .premium-theme h6 {
-  color: #f5f0e8;
+  color: inherit;
   font-family: var(--font-display), serif;
+}
+
+.premium-section-dark h1,
+.premium-section-dark h2,
+.premium-section-dark h3,
+.premium-section-dark h4,
+.premium-section-dark h5,
+.premium-section-dark h6 {
+  color: var(--color-light);
+}
+
+.premium-section-light h1,
+.premium-section-light h2,
+.premium-section-light h3,
+.premium-section-light h4,
+.premium-section-light h5,
+.premium-section-light h6 {
+  color: var(--color-dark);
 }
 
 /* Scoped interactive transitions */
