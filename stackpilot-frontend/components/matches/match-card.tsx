@@ -5,12 +5,6 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Tooltip, 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from "@/components/ui/tooltip";
 import { LordiconWrapper } from "@/components/shared/lordicon-wrapper";
 import { TruncatedText } from "@/components/shared/truncated-text";
 import { animations } from "@/public/icons/lordicon";

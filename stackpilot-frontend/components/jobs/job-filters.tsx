@@ -62,13 +62,15 @@ export function JobFilters({
   const [isExpanded, setIsExpanded] = useState(true);
   
   // Debounced search: local state that syncs to store after delay
+  const [prevStoreSearch, setPrevStoreSearch] = useState(filters.search);
   const [localSearch, setLocalSearch] = useState(filters.search);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
-  
+
   // Sync local search from store when store changes externally (e.g., reset)
-  useEffect(() => {
+  if (prevStoreSearch !== filters.search) {
+    setPrevStoreSearch(filters.search);
     setLocalSearch(filters.search);
-  }, [filters.search]);
+  }
   
   const handleSearchChange = (value: string) => {
     setLocalSearch(value);
@@ -103,7 +105,7 @@ export function JobFilters({
   return (
     <Card className={cn("sticky top-24 border-[#2a2a2a] bg-[#1a1a1a]", className)}>
       <CardHeader className="flex flex-row items-center justify-between pb-4">
-        <CardTitle className="text-lg font-bold tracking-tight text-[#f5f0e8]" style={{ fontFamily: "'Playfair Display', serif" }}>
+        <CardTitle className="text-lg font-bold tracking-tight text-[#f5f0e8] font-playfair">
           Intelligence Hub
         </CardTitle>
         <div className="flex items-center gap-2">

@@ -401,7 +401,7 @@ export function LoginContainer() {
               )}
 
               <div className="space-y-1 text-center text-sm text-gray-400 pb-2">
-                Enter your registered email address and we'll send you a link to reset your password.
+                Enter your registered email address and we&apos;ll send you a link to reset your password.
               </div>
 
               <div className="space-y-2">

@@ -220,8 +220,6 @@ export function JobsContainer() {
   const [viewMode, setViewMode] = useState<"explore" | "saved">("explore");
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
   const [savedJobsData, setSavedJobsData] = useState<SavedJob[]>([]);
-  const [itCount, setItCount] = useState(0);
-  const [otherCount, setOtherCount] = useState(0);
   const [activeProvider, setActiveProvider] = useState<string>("local");
   const [quotaInfo, setQuotaInfo] = useState<{ remaining: number; resetAt: string | null } | null>(null);
   const [adzunaQuota, setAdzunaQuota] = useState<{ remaining: number; resetAt: string | null } | null>(null);
@@ -265,9 +263,7 @@ export function JobsContainer() {
       const allJobs = response.data.jobs || [];
       setJobs(allJobs);
       setTotalPages(Math.ceil((response.data.total || 0) / JOBS_PER_PAGE));
-      
-      setItCount(response.data.itCount || 0);
-      setOtherCount(response.data.otherCount || 0);
+
       setActiveProvider(response.data.activeProvider || "local");
       setQuotaInfo(response.data.quota || null);
       setAdzunaQuota(response.data.adzunaQuota || null);
