@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
+  CTA_THEME,
   KEYWORD_SPECS,
   PALETTE,
   RETURN_SHEET_CENTER,
@@ -13,6 +14,7 @@ import {
   SHEET_WIDTH,
   TICK_SPECS,
   TIER_CONFIG,
+  unscalePreDuskP,
   type QualityTier,
 } from "./constants";
 import type { FilmState } from "./state";
@@ -144,20 +146,55 @@ function createSampleSheetTexture(
   return texture;
 }
 
-function createScanGlowTexture(): THREE.CanvasTexture {
+function createScanGlowTexture(variant: "gold" | "cream" = "gold"): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0.0, "rgba(245, 200, 66, 0)");
-    grad.addColorStop(0.45, "rgba(245, 200, 66, 0.25)");
-    grad.addColorStop(0.5, "rgba(255, 242, 194, 0.95)");
-    grad.addColorStop(0.55, "rgba(245, 200, 66, 0.25)");
-    grad.addColorStop(1.0, "rgba(245, 200, 66, 0)");
+    if (variant === "cream") {
+      grad.addColorStop(0.0, "rgba(255, 242, 194, 0)");
+      grad.addColorStop(0.42, "rgba(245, 240, 232, 0.36)");
+      grad.addColorStop(0.5, "rgba(255, 255, 255, 0.96)");
+      grad.addColorStop(0.58, "rgba(245, 240, 232, 0.36)");
+      grad.addColorStop(1.0, "rgba(255, 242, 194, 0)");
+    } else {
+      grad.addColorStop(0.0, "rgba(245, 200, 66, 0)");
+      grad.addColorStop(0.45, "rgba(245, 200, 66, 0.25)");
+      grad.addColorStop(0.5, "rgba(255, 242, 194, 0.95)");
+      grad.addColorStop(0.55, "rgba(245, 200, 66, 0.25)");
+      grad.addColorStop(1.0, "rgba(245, 200, 66, 0)");
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 320;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+    const layers = 18;
+    for (let i = 0; i < layers; i++) {
+      const t = i / (layers - 1);
+      const inset = 6 + (1 - t) * 34;
+      const alpha = 0.048 * t * t;
+      const rw = w - inset * 2;
+      const rh = h - inset * 2;
+      ctx.fillStyle = `rgba(74, 53, 16, ${alpha.toFixed(4)})`;
+      ctx.beginPath();
+      ctx.roundRect(inset, inset, rw, rh, 18 + (1 - t) * 18);
+      ctx.fill();
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -205,6 +242,7 @@ export function SampleSheet({
     const scanMesh = scanRef.current;
     const scanMat = scanMatRef.current;
 
+    const lp = unscalePreDuskP(state.progress);
     if (!group || !sheetMat || !scanMesh || !scanMat) return;
 
     const visible = state.sheetOpacity > 0.005;
@@ -219,13 +257,13 @@ export function SampleSheet({
 
     // Time-based 1.2s smooth settle-in entrance on initial mount (ambient only)
     const introRemaining =
-      !prefersReducedMotion && state.progress < 0.02 && introElapsed < 1.2
-        ? Math.pow(1 - introElapsed / 1.2, 3) * (1 - state.progress / 0.02)
+      !prefersReducedMotion && lp < 0.02 && introElapsed < 1.2
+        ? Math.pow(1 - introElapsed / 1.2, 3) * (1 - lp / 0.02)
         : 0;
 
     const idleStrength =
-      !prefersReducedMotion && state.progress < 0.08
-        ? THREE.MathUtils.clamp(1 - state.progress / 0.08, 0, 1)
+      !prefersReducedMotion && lp < 0.08
+        ? THREE.MathUtils.clamp(1 - lp / 0.08, 0, 1)
         : 0;
     const driftY = Math.sin(nowSec * 1.15) * 0.032 * idleStrength;
     const driftRotY = Math.sin(nowSec * 0.8) * 0.015 * idleStrength;
@@ -252,7 +290,7 @@ export function SampleSheet({
     // Scroll scan line starts at p = 0.025; before that, one subtle time-based glint at ~1.6s
     const introGlintWindow =
       !prefersReducedMotion &&
-      state.progress < 0.015 &&
+      lp < 0.015 &&
       introElapsed >= 1.25 &&
       introElapsed <= 1.95
         ? (introElapsed - 1.25) / 0.7
@@ -328,20 +366,34 @@ function createReturnSheetTexture(
     ctx.save();
     ctx.scale(width / BASE_W, height / BASE_H);
 
-    // Matte warm-amber lit cream sheet (#f5efe5 -> #ebe1cd)
     const paperGrad = ctx.createLinearGradient(0, 0, BASE_W, BASE_H);
-    paperGrad.addColorStop(0.0, "#f5efe5");
-    paperGrad.addColorStop(0.68, "#f2ebde");
-    paperGrad.addColorStop(1.0, "#ebe1cd");
+    if (CTA_THEME === "gold") {
+      paperGrad.addColorStop(0.0, PALETTE.cream);
+      paperGrad.addColorStop(0.68, "#f3ecdf");
+      paperGrad.addColorStop(1.0, "#ede5d4");
+    } else {
+      paperGrad.addColorStop(0.0, "#f5efe5");
+      paperGrad.addColorStop(0.68, "#f2ebde");
+      paperGrad.addColorStop(1.0, "#ebe1cd");
+    }
     ctx.fillStyle = paperGrad;
     ctx.fillRect(0, 0, BASE_W, BASE_H);
 
-    // Crisp outer paper border
-    ctx.strokeStyle = "rgba(13, 13, 13, 0.14)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(42, 42, BASE_W - 84, BASE_H - 84);
+    // Outer edge: crisp thin #8a6a00 rim on Gold CTA so sheet stands cleanly off gold
+    if (CTA_THEME === "gold") {
+      ctx.strokeStyle = PALETTE.mutedGold;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, BASE_W - 4, BASE_H - 4);
+      ctx.strokeStyle = "rgba(138, 106, 0, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(42, 42, BASE_W - 84, BASE_H - 84);
+    } else {
+      ctx.strokeStyle = "rgba(13, 13, 13, 0.14)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(42, 42, BASE_W - 84, BASE_H - 84);
+    }
 
-    // Dashed gold upload outline in center
+    // Dashed upload outline (#a8791c on Gold CTA, #8a6a00 on dark)
     const boxX = 110;
     const boxY = 180;
     const boxW = BASE_W - 220;
@@ -349,24 +401,28 @@ function createReturnSheetTexture(
 
     ctx.save();
     ctx.setLineDash([20, 14]);
-    ctx.strokeStyle = PALETTE.mutedGold;
+    ctx.strokeStyle = CTA_THEME === "gold" ? "#a8791c" : PALETTE.mutedGold;
     ctx.lineWidth = 4;
     ctx.strokeRect(boxX, boxY, boxW, boxH);
-    ctx.setLineDash([20, 14]);
-    ctx.lineDashOffset = 1;
-    ctx.strokeStyle = "rgba(245, 200, 66, 0.85)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6);
+    if (CTA_THEME !== "gold") {
+      ctx.setLineDash([20, 14]);
+      ctx.lineDashOffset = 1;
+      ctx.strokeStyle = "rgba(245, 200, 66, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6);
+    }
     ctx.restore();
 
-    // Minimal centered label "Your resume"
-    ctx.fillStyle = PALETTE.void;
+    // Minimal centered label "Your resume" (#0d0d0d at 0.85 on Gold CTA)
+    ctx.fillStyle =
+      CTA_THEME === "gold" ? "rgba(13, 13, 13, 0.85)" : PALETTE.void;
     ctx.font = "900 54px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Your resume", BASE_W * 0.5, BASE_H * 0.47);
 
-    ctx.fillStyle = PALETTE.mutedGold;
+    ctx.fillStyle =
+      CTA_THEME === "gold" ? PALETTE.hallMutedGold : PALETTE.mutedGold;
     ctx.font = "600 16px monospace";
     ctx.fillText("DROP PDF UP TO 5MB", BASE_W * 0.5, BASE_H * 0.53);
 
@@ -391,6 +447,7 @@ export function ReturnSheet({
   const gl = useThree((s) => s.gl);
   const groupRef = useRef<THREE.Group>(null);
   const sheetMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const shadowMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const scanRef = useRef<THREE.Mesh>(null);
   const scanMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
@@ -403,14 +460,19 @@ export function ReturnSheet({
     () => createReturnSheetTexture(texW, texH, anisotropy),
     [texW, texH, anisotropy],
   );
-  const scanTexture = useMemo(() => createScanGlowTexture(), []);
+  const scanTexture = useMemo(
+    () => createScanGlowTexture(CTA_THEME === "gold" ? "cream" : "gold"),
+    [],
+  );
+  const contactShadowTex = useMemo(() => createContactShadowTexture(), []);
 
   useEffect(() => {
     return () => {
       sheetTexture.dispose();
       scanTexture.dispose();
+      contactShadowTex.dispose();
     };
-  }, [sheetTexture, scanTexture]);
+  }, [sheetTexture, scanTexture, contactShadowTex]);
 
   useFrame(({ clock }) => {
     const state = stateRef.current;
@@ -420,14 +482,15 @@ export function ReturnSheet({
     const scanMat = scanMatRef.current;
     if (!group || !sheetMat || !scanMesh || !scanMat) return;
 
-    const visible = state.returnSheetOpacity > 0.005;
+    const visible =
+      state.returnSheetOpacity > 0.005 && state.curtainProgress < 0.995;
     group.visible = visible;
     if (!visible) return;
 
     const t = clock.elapsedTime;
     const idleFloat = prefersReducedMotion ? 0 : Math.sin(t * 1.1) * 0.036;
     const idleRot = prefersReducedMotion ? 0 : Math.sin(t * 0.78) * 0.016;
-    // Enters from lower-right (+1.45, -2.35) and settles into approved position across final third (0.919..0.928)
+    // Enters from lower-right (+1.45, -2.35) and settles smoothly
     const enterEase = 1 - Math.pow(1 - state.returnSheetSettle, 3);
     const enterX = (1 - enterEase) * 1.45;
     const enterY = (1 - enterEase) * -2.35;
@@ -453,6 +516,10 @@ export function ReturnSheet({
       sheetMat.needsUpdate = true;
     }
     sheetMat.opacity = state.returnSheetOpacity;
+    if (shadowMatRef.current) {
+      shadowMatRef.current.opacity =
+        CTA_THEME === "gold" ? 0.35 * state.returnSheetOpacity : 0;
+    }
 
     // Scan glint starts strictly AFTER ReturnSheet settles into its approved CTA position
     const cyclePos = t % 3.6;
@@ -474,7 +541,7 @@ export function ReturnSheet({
       scanMat.opacity =
         Math.max(0.32, Math.sin(scanT * Math.PI) ** 0.4) *
         state.returnSheetOpacity *
-        0.72;
+        (CTA_THEME === "gold" ? 0.85 : 0.72);
     }
   });
 
@@ -493,7 +560,20 @@ export function ReturnSheet({
         SHEET_BASE_ROTATION[2],
       ]}
     >
-      <mesh renderOrder={1}>
+      {CTA_THEME === "gold" && (
+        <mesh renderOrder={1} position={[-0.14, -0.15, -0.03]}>
+          <planeGeometry args={[SHEET_WIDTH + 0.56, SHEET_HEIGHT + 0.56]} />
+          <meshBasicMaterial
+            ref={shadowMatRef}
+            map={contactShadowTex}
+            transparent
+            opacity={0}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
+      <mesh renderOrder={2}>
         <planeGeometry args={[SHEET_WIDTH, SHEET_HEIGHT]} />
         <meshBasicMaterial
           ref={sheetMatRef}
@@ -502,7 +582,7 @@ export function ReturnSheet({
           transparent
         />
       </mesh>
-      <mesh ref={scanRef} visible={false} renderOrder={2} position={[0, 0, 0.035]}>
+      <mesh ref={scanRef} visible={false} renderOrder={3} position={[0, 0, 0.035]}>
         <planeGeometry args={[SHEET_WIDTH * 0.84, 0.24]} />
         <meshBasicMaterial
           ref={scanMatRef}

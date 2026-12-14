@@ -54,7 +54,10 @@ export interface DuskSweepReport {
   rowEdgeFlaggedRanges: RowEdgeFlaggedRange[];
   rowEdgeFlaggedCount: number;
   maxRowEdgeDiff: number;
+  maxLumStep: number;
+  lumStepFlagged: boolean;
   worstDarkBlueExcess: number;
+  sweepStartP: number;
   passed: boolean;
 }
 
@@ -374,8 +377,9 @@ export function FilmDebugHud({
                 {duskSweepReport.maxFlaggedSpan.toFixed(3)} (limit 0.008)
               </div>
               <div style={{ fontSize: 10, marginTop: 3 }}>
-                RowEdge (0.914..1.0): maxDiff=
-                {duskSweepReport.maxRowEdgeDiff.toFixed(3)} · flaggedSteps=
+                RowEdge ({duskSweepReport.sweepStartP.toFixed(3)}..1.0): maxDiff=
+                {duskSweepReport.maxRowEdgeDiff.toFixed(3)} · maxStepLum=
+                {duskSweepReport.maxLumStep.toFixed(3)} · flaggedSteps=
                 {duskSweepReport.rowEdgeFlaggedCount} · worst B-R=
                 {duskSweepReport.worstDarkBlueExcess} (limit 6)
               </div>

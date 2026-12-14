@@ -15,6 +15,7 @@ import {
   FACTS_COUNT_STAGGER,
   formatStatTileValue,
 } from "@/lib/landing/public-stats-tiles";
+import { CTA_THEME } from "./constants";
 import { attachMagneticButtons } from "../magnetic";
 
 const HEADLINE_TEXT = "Elevate Your Developer Career with AI Intelligence";
@@ -539,27 +540,38 @@ export function FilmOverlay({
         </div>
       </section>
 
-      {/* S7 Dusk + CTA: fades in ONLY after dusk settles at p=0.868 */}
+      {/* S7 CTA Overlay ("gold" sunrise scene or "dark" amber scene) */}
       <section
         ref={ctaElRef}
         id="get-started"
-        className="film-cta-bay"
+        className={
+          CTA_THEME === "gold" ? "film-cta-bay is-gold-cta" : "film-cta-bay"
+        }
+        data-cursor-theme={CTA_THEME === "gold" ? "gold" : "dark"}
         style={{ opacity: 0, pointerEvents: "none" }}
         aria-labelledby="film-cta-heading"
       >
         <div className="film-hero-copy-col">
-          <p className="premium-label-small film-eyebrow">
-            START YOUR SCAN
-          </p>
+          <p className="premium-label-small film-eyebrow">START YOUR SCAN</p>
           <h2 id="film-cta-heading" className="film-hero-headline">
             Ready to Accelerate Your Career?
           </h2>
+          {CTA_THEME === "gold" && (
+            <p className="film-cta-supporting">
+              Deterministic 6-category ATS scoring and weighted job match
+              feedback in one focused workspace.
+            </p>
+          )}
           <div className="film-hero-actions">
             <button
               type="button"
               onClick={onGetStarted}
               onFocus={onFocusCta}
-              className="premium-btn-pill premium-btn-light magnetic-btn"
+              className={
+                CTA_THEME === "gold"
+                  ? "premium-btn-pill film-cta-gold-btn magnetic-btn"
+                  : "premium-btn-pill premium-btn-light magnetic-btn"
+              }
               aria-label="Scan my resume free with StackPilot"
             >
               Scan my resume free

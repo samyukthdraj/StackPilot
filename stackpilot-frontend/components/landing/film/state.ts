@@ -1,3 +1,5 @@
+import { CTA_THEME, GOLD_PROGRESS, scaleFilmP } from "./constants";
+
 export type ShotId =
   | "S0_HERO"
   | "S1_LIFT"
@@ -36,6 +38,10 @@ export interface FilmState {
   duskTerminatorProgress: number;
   duskSkyWarmth: number;
   ctaGradientMix: number;
+  sunriseProgress: number;
+  goldBackdropMix: number;
+  goldEaseToRich: number;
+  curtainProgress: number;
   returnSheetOpacity: number;
   returnSheetSettle: number;
   returnSheetFloat: number;
@@ -82,6 +88,10 @@ export function createDefaultState(): FilmState {
     duskTerminatorProgress: 0,
     duskSkyWarmth: 0,
     ctaGradientMix: 0,
+    sunriseProgress: 0,
+    goldBackdropMix: 0,
+    goldEaseToRich: 0,
+    curtainProgress: 0,
     returnSheetOpacity: 0,
     returnSheetSettle: 0,
     returnSheetFloat: 0,
@@ -119,13 +129,17 @@ export function createSeededRng(seed: number): () => number {
 }
 
 export function getShotIdForProgress(p: number): ShotId {
-  if (p < 0.025) return "S0_HERO";
-  if (p < 0.205) return "S1_LIFT";
-  if (p < 0.34) return "S2_SCORE";
-  if (p < 0.5) return "S3_MATCH";
-  if (p < 0.66) return "S4_DOOR";
-  if (p < 0.838) return "S5_HALL";
-  if (p < 0.892) return "S6_FACTS";
+  if (p < scaleFilmP(0.025)) return "S0_HERO";
+  if (p < scaleFilmP(0.205)) return "S1_LIFT";
+  if (p < scaleFilmP(0.34)) return "S2_SCORE";
+  if (p < scaleFilmP(0.5)) return "S3_MATCH";
+  if (p < scaleFilmP(0.66)) return "S4_DOOR";
+  if (p < scaleFilmP(0.838)) return "S5_HALL";
+  if (p < scaleFilmP(0.892)) return "S6_FACTS";
+  if (CTA_THEME === "gold") {
+    if (p < GOLD_PROGRESS.endCardStart) return "S7_DUSK_CTA";
+    return "S8_END_CARD";
+  }
   if (p < 0.942) return "S7_DUSK_CTA";
   return "S8_END_CARD";
 }

@@ -8,15 +8,18 @@ import { usePublicStats, type PublicStats } from "@/lib/hooks/use-public-stats";
 
 interface PremiumCTAProps {
   onGetStarted: () => void;
+  variant?: "dark" | "gold";
   initialPublicStats?: PublicStats | null;
   initialStatsFetchedAt?: number;
 }
 
 export function PremiumCTA({
   onGetStarted,
+  variant = "dark",
   initialPublicStats = null,
   initialStatsFetchedAt,
 }: PremiumCTAProps) {
+  const isGold = variant === "gold";
   const sectionRef = useRef<HTMLElement>(null);
   const { data: stats } = usePublicStats({
     initialData: initialPublicStats,
@@ -60,23 +63,42 @@ export function PremiumCTA({
   return (
     <section
       ref={sectionRef}
-      className="premium-hero premium-section-dark"
-      data-cursor-theme="dark"
+      className={
+        isGold
+          ? "premium-hero premium-cta-gold"
+          : "premium-hero premium-section-dark"
+      }
+      data-cursor-theme={isGold ? "gold" : "dark"}
     >
       <div className="premium-container premium-text-center">
-        <h2 className="premium-headline-large premium-mb-60">
+        <h2
+          className="premium-headline-large premium-mb-60"
+          style={isGold ? { color: "#0d0d0d" } : undefined}
+        >
           Ready to Accelerate Your Career?
         </h2>
+        {isGold && (
+          <p className="premium-cta-gold-supporting">
+            Deterministic 6-category ATS scoring and weighted job match feedback
+            in one focused workspace.
+          </p>
+        )}
         <button
           onClick={onGetStarted}
-          className="premium-btn-pill premium-btn-light magnetic-btn"
+          className={
+            isGold
+              ? "premium-btn-pill premium-btn-gold-dark magnetic-btn"
+              : "premium-btn-pill premium-btn-light magnetic-btn"
+          }
           aria-label="Scan my resume free with StackPilot"
         >
           Scan my resume free
         </button>
         <p
-          className="premium-label-small"
-          style={{ marginTop: "30px", opacity: 0.6 }}
+          className={
+            isGold ? "premium-label-small premium-cta-gold-limit" : "premium-label-small"
+          }
+          style={isGold ? undefined : { marginTop: "30px", opacity: 0.6 }}
         >
           {limitSummary}
         </p>

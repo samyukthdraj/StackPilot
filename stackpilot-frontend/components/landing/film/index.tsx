@@ -14,12 +14,18 @@ import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
 import type { PublicStats } from "@/lib/api/public-stats";
 import {
+  CTA_THEME,
   FILM_ANCHOR_PROGRESS,
   FILM_DAMP_LAMBDA,
   FULL_FILM_WRAPPER_SVH,
+  GOLD_PROGRESS,
   M1_MAX_PROGRESS,
   NAV_FLIP_PROGRESS,
+  NAV_GOLD_FLIP_PROGRESS,
+  NAV_GOLD_UNFLIP_PROGRESS,
   NAV_UNFLIP_PROGRESS,
+  scaleFilmP,
+  unscalePreDuskP,
   type QualityTier,
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
@@ -31,6 +37,7 @@ import type {
   SheetBrightnessSample,
 } from "./debug-hud";
 import {
+  computeCurtainLipY,
   groupFlaggedRanges,
   groupRowEdgeRanges,
   type FlatFieldSample,
@@ -273,14 +280,26 @@ export function WordsMatterFilm({
         ? window.scrollY >
           wrapper.offsetTop + wrapper.offsetHeight - window.innerHeight + 20
         : false;
-      const isCreamFilmZone = p >= NAV_FLIP_PROGRESS && p < NAV_UNFLIP_PROGRESS;
+      const isCreamFilmZone =
+        CTA_THEME === "gold"
+          ? (p >= NAV_FLIP_PROGRESS && p < NAV_UNFLIP_PROGRESS) ||
+            (p >= NAV_GOLD_FLIP_PROGRESS && p < NAV_GOLD_UNFLIP_PROGRESS)
+          : p >= NAV_FLIP_PROGRESS && p < NAV_UNFLIP_PROGRESS;
+      const isGoldCursorZone =
+        CTA_THEME === "gold" &&
+        p >= GOLD_PROGRESS.sunrise75 &&
+        p < GOLD_PROGRESS.curtain50;
       const forcedTheme = pastFilmBottom
         ? ""
         : isCreamFilmZone
           ? "cream"
           : "dark";
       if (wrapper) {
-        wrapper.dataset.cursorTheme = isCreamFilmZone ? "light" : "dark";
+        wrapper.dataset.cursorTheme = isGoldCursorZone
+          ? "gold"
+          : isCreamFilmZone
+            ? "light"
+            : "dark";
       }
       rootEl.dataset.filmActive = "true";
       rootEl.dataset.filmFull = "true";
@@ -364,14 +383,16 @@ export function WordsMatterFilm({
       if (ch01) ch01.style.opacity = String(s.chapter01Opacity);
       if (ch02) ch02.style.opacity = String(s.chapter02Opacity);
       if (ch03) ch03.style.opacity = String(s.chapter03Opacity);
-      applyMaskPanel(hall01, 0.66, 0.71, s.hall01Opacity);
-      applyMaskPanel(hall02, 0.725, 0.768, s.hall02Opacity);
-      applyMaskPanel(hall03, 0.785, 0.826, s.hall03Opacity);
+      applyMaskPanel(hall01, scaleFilmP(0.66), scaleFilmP(0.71), s.hall01Opacity);
+      applyMaskPanel(hall02, scaleFilmP(0.725), scaleFilmP(0.768), s.hall02Opacity);
+      applyMaskPanel(hall03, scaleFilmP(0.785), scaleFilmP(0.826), s.hall03Opacity);
       if (facts) {
         facts.style.opacity = String(s.factsOverlayOpacity);
+        const fStart = scaleFilmP(0.846);
+        const fEnd = scaleFilmP(0.89);
         const factsU = Math.min(
           1,
-          Math.max(0, (s.progress - 0.846) / (0.89 - 0.846)),
+          Math.max(0, (s.progress - fStart) / Math.max(0.001, fEnd - fStart)),
         );
         const factsEntRaw = Math.min(1, factsU / 0.25);
         const factsEnt = 1 - Math.pow(1 - factsEntRaw, 3);
@@ -389,16 +410,16 @@ export function WordsMatterFilm({
         const statNumLines =
           facts.querySelectorAll<HTMLElement>("[data-facts-num]");
         for (let i = 0; i < statNumLines.length; i++) {
-          const numStart = 0.846 + i * 0.004;
+          const numStart = fStart + i * scaleFilmP(0.004);
           const t = Math.min(
             1,
-            Math.max(0, (s.progress - numStart) / 0.014),
+            Math.max(0, (s.progress - numStart) / scaleFilmP(0.014)),
           );
           const eased = 1 - Math.pow(1 - t, 3);
           statNumLines[i].style.transform =
             `translate3d(0, ${((1 - eased) * 105).toFixed(2)}%, 0)`;
         }
-        syncFactsCount(s.progress);
+        syncFactsCount(unscalePreDuskP(s.progress));
       }
       if (cta) {
         cta.style.opacity = String(s.ctaOverlayOpacity);
@@ -407,7 +428,20 @@ export function WordsMatterFilm({
       }
       if (endCard) {
         endCard.style.opacity = String(s.endCardOpacity);
-        endCard.style.pointerEvents = s.endCardOpacity > 0.15 ? "auto" : "none";
+        if (CTA_THEME === "gold") {
+          const lipV = computeCurtainLipY(s.curtainProgress);
+          const clipTopPct = Math.max(0, Math.min(100, (1 - lipV) * 100));
+          endCard.style.clipPath =
+            clipTopPct > 0.05
+              ? `inset(${clipTopPct.toFixed(2)}% 0 0 0)`
+              : "none";
+          endCard.style.pointerEvents =
+            lipV >= 0.8 && s.endCardOpacity > 0.15 ? "auto" : "none";
+        } else {
+          endCard.style.clipPath = "none";
+          endCard.style.pointerEvents =
+            s.endCardOpacity > 0.15 ? "auto" : "none";
+        }
       }
       if (endRule) {
         endRule.style.transform = `scaleX(${(0.35 + 0.65 * s.endCardProgress).toFixed(4)})`;
@@ -672,9 +706,18 @@ export function WordsMatterFilm({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
 
-    // Sample across Dusk [0.890 .. 0.927] (flat-field) and [0.914 .. 1.000] (row-edge & warm darks)
+    const sweepStart = CTA_THEME === "gold" ? scaleFilmP(0.89) : 0.89;
+    const flatEnd =
+      CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauEnd : 0.927;
+    const edgeStart =
+      CTA_THEME === "gold" ? GOLD_PROGRESS.lowerThird : 0.914;
+
     const sweepPoints: number[] = [];
-    for (let p = 0.89; p <= 0.9851; p = Number((p + 0.005).toFixed(3))) {
+    for (
+      let p = Number(sweepStart.toFixed(3));
+      p <= 0.996;
+      p = Number((p + 0.005).toFixed(3))
+    ) {
       sweepPoints.push(p);
     }
     sweepPoints.push(1.0);
@@ -682,6 +725,8 @@ export function WordsMatterFilm({
     const flatFieldRows: FlatFieldSample[] = [];
     const rowEdgeReports: RowEdgeReport[] = [];
     let maxRowEdgeDiff = 0;
+    let maxLumStep = 0;
+    let prevLum: number | null = null;
     let worstDarkBlueExcess = -Infinity;
 
     for (const p of sweepPoints) {
@@ -689,14 +734,19 @@ export function WordsMatterFilm({
       await waitFrame();
       const sample = reader(p);
       if (!sample) continue;
-      if (p <= 0.927) {
+      if (p <= flatEnd) {
         flatFieldRows.push(sample);
       }
-      if (p >= 0.914 && sample.rowEdge) {
+      if (p >= edgeStart && sample.rowEdge) {
         rowEdgeReports.push(sample.rowEdge);
         if (sample.rowEdge.maxRowEdgeDiff > maxRowEdgeDiff) {
           maxRowEdgeDiff = sample.rowEdge.maxRowEdgeDiff;
         }
+        if (prevLum !== null) {
+          const stepDiff = Math.abs(sample.rowEdge.meanFrameLum - prevLum);
+          if (stepDiff > maxLumStep) maxLumStep = stepDiff;
+        }
+        prevLum = sample.rowEdge.meanFrameLum;
         if (sample.rowEdge.worstDarkBlueExcess > worstDarkBlueExcess) {
           worstDarkBlueExcess = sample.rowEdge.worstDarkBlueExcess;
         }
@@ -712,6 +762,7 @@ export function WordsMatterFilm({
     const rowEdgeFlaggedCount = rowEdgeReports.filter((r) => r.edgeFlagged).length;
     const finalWorstBlue =
       worstDarkBlueExcess === -Infinity ? 0 : worstDarkBlueExcess;
+    const lumStepFlagged = maxLumStep > 0.08;
 
     const report: DuskSweepReport = {
       samples: flatFieldRows,
@@ -721,10 +772,14 @@ export function WordsMatterFilm({
       rowEdgeFlaggedRanges,
       rowEdgeFlaggedCount,
       maxRowEdgeDiff,
+      maxLumStep,
+      lumStepFlagged,
       worstDarkBlueExcess: finalWorstBlue,
+      sweepStartP: edgeStart,
       passed:
         maxFlaggedSpan <= 0.008 &&
         rowEdgeFlaggedCount === 0 &&
+        !lumStepFlagged &&
         finalWorstBlue <= 6,
     };
     setDuskSweepReport(report);
@@ -798,13 +853,16 @@ export function WordsMatterFilm({
 
   const handleFocusCta = useCallback(() => {
     const p = smoothProgressRef.current;
-    if (p < 0.928 || p > 0.948) {
+    const ctaLo = CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauStart : 0.928;
+    const ctaHi = CTA_THEME === "gold" ? GOLD_PROGRESS.curtainStart : 0.948;
+    if (p < ctaLo || p > ctaHi) {
       scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.0);
     }
   }, [scrollToFilmProgress]);
 
   const handleFocusEndCard = useCallback(() => {
-    if (smoothProgressRef.current < 0.95) {
+    const endLo = CTA_THEME === "gold" ? GOLD_PROGRESS.endCardStart : 0.95;
+    if (smoothProgressRef.current < endLo) {
       scrollToFilmProgress(0.975, 1.0);
     }
   }, [scrollToFilmProgress]);

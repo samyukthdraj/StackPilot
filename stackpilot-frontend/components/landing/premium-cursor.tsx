@@ -61,8 +61,8 @@ export function PremiumCursor() {
 
     dotTrack.classList.remove("is-over-input");
     ringTrack.classList.remove("is-over-input", "is-hovering");
-    dotInner.classList.remove("hover", "golden", "dark-mode");
-    ringInner.classList.remove("hover", "golden", "dark-mode");
+    dotInner.classList.remove("hover", "golden", "dark-mode", "gold-mode");
+    ringInner.classList.remove("hover", "golden", "dark-mode", "gold-mode");
     gsap.set(dotInner, { scale: 1 });
     gsap.set(ringInner, { scale: 1 });
   }, [pathname]);
@@ -111,9 +111,13 @@ export function PremiumCursor() {
       let isCurrentlyHovering = false;
 
       const syncCursorTheme = () => {
-        const isLight = lastThemeEl?.dataset.cursorTheme === "light";
+        const theme = lastThemeEl?.dataset.cursorTheme;
+        const isLight = theme === "light";
+        const isGold = theme === "gold";
         dotInner.classList.toggle("dark-mode", isLight);
         ringInner.classList.toggle("dark-mode", isLight);
+        dotInner.classList.toggle("gold-mode", isGold);
+        ringInner.classList.toggle("gold-mode", isGold);
       };
 
       const setVisible = (visible: boolean) => {

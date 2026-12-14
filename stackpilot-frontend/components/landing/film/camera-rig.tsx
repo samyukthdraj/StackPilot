@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { QualityTier } from "./constants";
+import { unscalePreDuskP, type QualityTier } from "./constants";
 import { getFilmCameraPath } from "./camera-path";
 import { applyCameraProjectionOffset } from "./projection";
 import type { FilmState } from "./state";
@@ -90,7 +90,7 @@ export function CameraRig({
       const ny = (e.clientY / window.innerHeight) * 2 - 1;
       pointerRef.current.tx = THREE.MathUtils.clamp(nx, -1, 1);
       pointerRef.current.ty = THREE.MathUtils.clamp(ny, -1, 1);
-      if (stateRef.current.progress < 0.35) {
+      if (unscalePreDuskP(stateRef.current.progress) < 0.35) {
         invalidate();
       }
     };
@@ -108,13 +108,14 @@ export function CameraRig({
     curvePath.getPointAt(u, _pos);
     evaluateLookAt(u, _look);
 
-    const creep = evaluatePlateauCreep(state.progress);
+    const lp = unscalePreDuskP(state.progress);
+    const creep = evaluatePlateauCreep(lp);
     _pos.z += creep.zDelta;
     _look.x += Math.tan(creep.yawRad) * 4.8;
 
     const parallaxWeight =
-      tier !== "LOW" && !prefersReducedMotion && state.progress < 0.36
-        ? THREE.MathUtils.clamp(1 - state.progress / 0.36, 0, 1)
+      tier !== "LOW" && !prefersReducedMotion && lp < 0.36
+        ? THREE.MathUtils.clamp(1 - lp / 0.36, 0, 1)
         : 0;
 
     if (parallaxWeight > 0.001) {

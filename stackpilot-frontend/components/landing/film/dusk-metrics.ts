@@ -1,3 +1,5 @@
+import { CTA_THEME, GOLD_PROGRESS, unscalePreDuskP } from "./constants";
+
 export const FLAT_FIELD_COLS = 24;
 export const FLAT_FIELD_ROWS = 14;
 export const FLAT_FIELD_THRESHOLD_PCT = 70;
@@ -311,6 +313,170 @@ export interface DuskShaderState {
   bandIntensity: number;
   hallAlpha: number;
   shaftCropY: number;
+  upperFalloff: number;
+  sunriseProgress: number;
+  floodFrontY: number;
+}
+
+export const GOLD_CTA_STOPS = {
+  peakBright: "#f7d774",
+  centerGlow: "#f3d27a",
+  midGold: "#e9b84a",
+  topGold: "#d49f2a",
+  edgeGold: "#a8791c",
+  bottomBronze: "#8a6a00",
+  shadowUmber: "#4a3510",
+  sheenCream: "#fff2c2",
+  hairlineGold: "#f5c842",
+  voidBg: "#0d0d0d",
+} as const;
+
+const _goldPeakLin = hexToLinearRgb(GOLD_CTA_STOPS.peakBright);
+const _goldCenterLin = hexToLinearRgb(GOLD_CTA_STOPS.centerGlow);
+const _goldMidLin = hexToLinearRgb(GOLD_CTA_STOPS.midGold);
+const _goldTopLin = hexToLinearRgb(GOLD_CTA_STOPS.topGold);
+const _goldEdgeLin = hexToLinearRgb(GOLD_CTA_STOPS.edgeGold);
+const _goldBottomLin = hexToLinearRgb(GOLD_CTA_STOPS.bottomBronze);
+const _goldSheenLin = hexToLinearRgb(GOLD_CTA_STOPS.sheenCream);
+const _goldUmberLin = hexToLinearRgb(GOLD_CTA_STOPS.shadowUmber);
+const _goldHairlineLin = hexToLinearRgb(GOLD_CTA_STOPS.hairlineGold);
+const _goldVoidLin = hexToLinearRgb(GOLD_CTA_STOPS.voidBg);
+
+function mixLin3(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  t: number,
+): [number, number, number] {
+  const k = Math.min(1, Math.max(0, t));
+  return [
+    a[0] + (b[0] - a[0]) * k,
+    a[1] + (b[1] - a[1]) * k,
+    a[2] + (b[2] - a[2]) * k,
+  ];
+}
+
+function smoothRange(a: number, b: number, x: number): number {
+  const u = Math.min(1, Math.max(0, (x - a) / Math.max(1e-6, b - a)));
+  return u * u * (3 - 2 * u);
+}
+
+/**
+ * Evaluates full-screen Gold Sunrise -> Rich Gold CTA Backdrop in linear sRGB.
+ * Smooth radial + vertical gradient, center glow near sheet, ~18% corner vignette,
+ * legible left-column contrast, and faint 6% diagonal sheen (zero grey/blue).
+ */
+export function evaluateGoldSunriseSkyLinear(
+  sunriseT: number,
+  goldEaseToRich: number,
+  duskSkyWarmth: number,
+  uNorm: number,
+  vNormBottomToTop: number,
+  centerU = 0.68,
+  centerV = 0.5,
+  sheenPhase = 0.5,
+): [number, number, number] {
+  const s = Math.min(1, Math.max(0, sunriseT));
+  const ease = Math.min(1, Math.max(0, goldEaseToRich));
+  const u = Math.min(1, Math.max(0, uNorm));
+  const v = Math.min(1, Math.max(0, vNormBottomToTop));
+
+  const floorAnchorLin = mixLin3(_goldBottomLin, _goldEdgeLin, 0.78);
+  const vertBase =
+    v <= 0.45
+      ? mixLin3(floorAnchorLin, _goldMidLin, v / 0.45)
+      : mixLin3(_goldMidLin, _goldTopLin, (v - 0.45) / 0.55);
+
+  const distSheet = Math.hypot((u - centerU) * 1.12, v - centerV);
+  const centerGlowW = Math.exp(-Math.pow(distSheet / 0.48, 2));
+  let richCol = mixLin3(vertBase, _goldCenterLin, centerGlowW * 0.92);
+
+  // Subtle contrast cushion behind left CTA text column so dark ink #1a1405 @ 0.8 stays >= 4.5:1
+  const textZoneY = 1 - smoothRange(0.24, 0.44, Math.abs(v - 0.5));
+  const textZoneX = 1 - smoothRange(0.32, 0.5, u);
+  richCol = mixLin3(richCol, _goldMidLin, textZoneX * textZoneY * 0.42);
+
+  // ~18% corner vignette keeping corners >= 4.5:1 dark ink contrast & >= deltaE 12 span
+  const radialEdge = smoothRange(
+    0.38,
+    0.99,
+    Math.hypot(u - 0.52, v - 0.52) * 1.15,
+  );
+  richCol = mixLin3(richCol, _goldEdgeLin, radialEdge * 0.3);
+  richCol = mixLin3(richCol, _goldBottomLin, radialEdge * 0.04);
+
+  // Faint 6% diagonal sheen highlight
+  const diag = u * 0.72 + v * 0.68 - sheenPhase;
+  const sheen = Math.exp(-Math.pow(diag / 0.14, 2)) * 0.06;
+  richCol = mixLin3(richCol, _goldSheenLin, sheen);
+
+  const floodCore = mixLin3(
+    _goldCenterLin,
+    _goldPeakLin,
+    Math.exp(-Math.pow(distSheet / 0.44, 2)),
+  );
+  const floodOuter = mixLin3(_goldMidLin, _goldEdgeLin, radialEdge * 0.7);
+  const peakFloodCol = mixLin3(floodOuter, floodCore, centerGlowW * 0.94);
+
+  if (ease > 0.0001) {
+    return mixLin3(peakFloodCol, richCol, ease);
+  }
+
+  const sLin = Math.pow(s, 0.78);
+  const floodV = -0.02 + 1.46 * sLin;
+  const softSpan = 0.36 + 0.54 * sLin;
+  const litMask = 1.0 - smoothRange(floodV - softSpan, floodV + softSpan, v);
+  const [dr, dg, db] = evaluateDuskOklabLinear(duskSkyWarmth);
+  const warmFloorMid = mixLin3(
+    _goldUmberLin,
+    _goldEdgeLin,
+    smoothRange(0.08, 0.92, sLin),
+  );
+  const darkWarmed = mixLin3(
+    [dr, dg, db],
+    warmFloorMid,
+    smoothRange(0.0, 0.88, sLin),
+  );
+  return mixLin3(
+    darkWarmed,
+    peakFloodCol,
+    litMask * smoothRange(0.0, 0.92, 0.16 + sLin * 0.84),
+  );
+}
+
+export function computeCurtainLipY(curtainProgress: number): number {
+  const c = Math.min(1, Math.max(0, curtainProgress));
+  if (c <= 0.0005) return -1.12;
+  if (c >= 0.9995) return 1.0;
+  return -1.12 + 2.12 * Math.pow(c, 0.76);
+}
+
+export function evaluateCurtainPixelLinear(
+  baseLin: readonly [number, number, number],
+  curtainProgress: number,
+  vNormBottomToTop: number,
+  viewportHeightPx: number,
+): [number, number, number] {
+  const c = Math.min(1, Math.max(0, curtainProgress));
+  if (c <= 0.0005) return [baseLin[0], baseLin[1], baseLin[2]];
+  if (c >= 0.9995) return [_goldVoidLin[0], _goldVoidLin[1], _goldVoidLin[2]];
+
+  const v = Math.min(1, Math.max(0, vNormBottomToTop));
+  const lipV = computeCurtainLipY(c);
+  const hairlineH = 2.0 / Math.max(1, viewportHeightPx);
+  const shadowH = 1.12;
+
+  if (v <= lipV - hairlineH) {
+    return [_goldVoidLin[0], _goldVoidLin[1], _goldVoidLin[2]];
+  }
+  if (v <= lipV) {
+    return [_goldHairlineLin[0], _goldHairlineLin[1], _goldHairlineLin[2]];
+  }
+  if (v < lipV + shadowH) {
+    const t = Math.min(1, Math.max(0, (v - lipV) / shadowH));
+    const shadowAlpha = Math.pow(1 - t, 1.2) * 0.96;
+    return mixLin3(baseLin, _goldVoidLin, shadowAlpha);
+  }
+  return [baseLin[0], baseLin[1], baseLin[2]];
 }
 
 export const CTA_AMBER_STOPS = {
@@ -384,6 +550,73 @@ export function computeDuskShaderState(
     return u * u * (3 - 2 * u);
   };
 
+  if (CTA_THEME === "gold") {
+    const preP = unscalePreDuskP(progress);
+    if (preP <= 0.886) {
+      return {
+        duskMix: 0,
+        goldenHour: 0,
+        terminatorY: 8.5,
+        terminatorActive: 0,
+        bandIntensity: 0,
+        hallAlpha: 1,
+        shaftCropY: 8.5,
+        upperFalloff: 2.4,
+        sunriseProgress: 0,
+        floodFrontY: 3.9,
+      };
+    }
+
+    const duskMix = smooth(0.886, 0.892, preP);
+    const goldenHour = Math.min(1, Math.max(0, duskGoldenProgress));
+
+    if (progress <= GOLD_PROGRESS.lowerThird) {
+      const k = Math.min(1, Math.max(0, duskTerminatorProgress / 0.6));
+      const terminatorY = 5.0 + (3.9 - 5.0) * k;
+      const terminatorActive = smooth(0.901, 0.9035, preP);
+      return {
+        duskMix,
+        goldenHour,
+        terminatorY,
+        terminatorActive,
+        bandIntensity: terminatorActive,
+        hallAlpha: 1,
+        shaftCropY: preP >= 0.902 ? terminatorY + 0.35 : 8.5,
+        upperFalloff: 2.4,
+        sunriseProgress: 0,
+        floodFrontY: terminatorY,
+      };
+    }
+
+    // Sunrise (0.822 -> 0.870): band halts at y=3.9 while upper falloff swells up 2.4 -> 13.0 world units
+    const sunriseT = Math.min(
+      1,
+      Math.max(
+        0,
+        (progress - GOLD_PROGRESS.sunriseStart) /
+          Math.max(1e-6, GOLD_PROGRESS.fullFlood - GOLD_PROGRESS.sunriseStart),
+      ),
+    );
+    const upperFalloff = 2.4 + 10.6 * sunriseT;
+    const floodFrontY = 3.9 + 11.6 * sunriseT;
+    const hallAlpha =
+      1.0 - smooth(GOLD_PROGRESS.lowerThird, GOLD_PROGRESS.sunrise75, progress);
+
+    return {
+      duskMix,
+      goldenHour,
+      terminatorY: 3.9,
+      terminatorActive: 1,
+      bandIntensity:
+        1.0 - smooth(GOLD_PROGRESS.sunrise25, GOLD_PROGRESS.fullFlood, progress) * 0.45,
+      hallAlpha,
+      shaftCropY: 3.9 + 0.35 + sunriseT * 10.0,
+      upperFalloff,
+      sunriseProgress: sunriseT,
+      floodFrontY,
+    };
+  }
+
   if (progress <= 0.886) {
     return {
       duskMix: 0,
@@ -393,15 +626,15 @@ export function computeDuskShaderState(
       bandIntensity: 0,
       hallAlpha: 1,
       shaftCropY: 8.5,
+      upperFalloff: 2.4,
+      sunriseProgress: 0,
+      floodFrontY: 8.5,
     };
   }
 
   const duskMix = smooth(0.886, 0.892, progress);
   const goldenHour = Math.min(1, Math.max(0, duskGoldenProgress));
 
-  // Terminator sweeps across rising camera frustum: enters top at 0.902 (5.0),
-  // crosses mid-screen at 50% (0.912 -> y=4.3), sits in lower third at 60% (0.914 -> y=3.9, ~70% scrY),
-  // then slides smoothly past bottom edge (0.917 -> y=2.6) and deep below floor (-4.2 at 0.922).
   const termT = Math.min(1, Math.max(0, duskTerminatorProgress));
   let terminatorY: number;
   if (termT <= 0.6) {
@@ -414,10 +647,8 @@ export function computeDuskShaderState(
   }
 
   const terminatorActive = smooth(0.901, 0.9035, progress);
-  // Gold band brightness fades softly as it exits the lower third (never remains a flat bright bar)
   const bandIntensity =
     terminatorActive * (1.0 - smooth(0.9125, 0.9185, progress));
-  // Whole Hall surface is dark (#14110a) once band exits, then dissolves alpha cleanly into CTA amber gradient
   const hallAlpha = 1.0 - smooth(0.9165, 0.9235, progress);
 
   return {
@@ -428,6 +659,9 @@ export function computeDuskShaderState(
     bandIntensity,
     hallAlpha,
     shaftCropY: progress >= 0.902 ? terminatorY + 0.35 : 8.5,
+    upperFalloff: 2.4,
+    sunriseProgress: 0,
+    floodFrontY: terminatorY,
   };
 }
 
@@ -435,6 +669,7 @@ export interface RowEdgeReport {
   progress: number;
   maxRowEdgeDiff: number;
   fullFrameMaxRowEdgeDiff: number;
+  meanFrameLum: number;
   threshold: number;
   bandVisibleInFrame: boolean;
   edgeFlagged: boolean;
@@ -524,11 +759,14 @@ export function analyzeRowEdgesAndWarmDarks(
     if (fDiff > fullFrameMaxRowEdgeDiff) fullFrameMaxRowEdgeDiff = fDiff;
   }
 
+  const meanFrameLum =
+    fullBandMeans.reduce((sum, v) => sum + v, 0) / Math.max(1, fullBandMeans.length);
   const threshold = bandVisibleInFrame ? 0.1 : 0.06;
   return {
     progress,
     maxRowEdgeDiff,
     fullFrameMaxRowEdgeDiff,
+    meanFrameLum,
     threshold,
     bandVisibleInFrame,
     edgeFlagged: maxRowEdgeDiff > threshold,

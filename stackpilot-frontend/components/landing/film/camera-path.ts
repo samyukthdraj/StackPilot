@@ -1,11 +1,15 @@
 import * as THREE from "three";
 import {
   CTA_CAMERA_Z,
+  CTA_THEME,
+  GOLD_PROGRESS,
   HALL_CAMERA_Z,
   HALL_WALL_Z,
   JOB_WALL_CENTER_X,
+  M1_MAX_PROGRESS,
   RETURN_SHEET_CENTER,
   STATION_ANCHOR_X,
+  scaleFilmP,
 } from "./constants";
 
 export type WaypointName =
@@ -243,97 +247,97 @@ export function getFilmCameraPath(): FilmCameraPath {
     },
     {
       name: "heroEnd",
-      progress: 0.025,
+      progress: scaleFilmP(0.025),
       u: toGlobalUVoid(pHeroEnd),
       lookAt: new THREE.Vector3(-0.2, -0.03, 0.0),
     },
     {
       name: "lift",
-      progress: 0.11,
+      progress: scaleFilmP(0.11),
       u: toGlobalUVoid(pLift),
       lookAt: new THREE.Vector3(-0.08, 0.0, 0.0),
     },
     {
       name: "liftEnd",
-      progress: 0.205,
+      progress: scaleFilmP(0.205),
       u: toGlobalUVoid(pLiftEnd),
       lookAt: new THREE.Vector3(0.05, 0.02, 0.0),
     },
     {
       name: "score",
-      progress: 0.275,
+      progress: scaleFilmP(0.275),
       u: toGlobalUVoid(pScore),
       lookAt: new THREE.Vector3(4.95, 0.0, -1.2),
     },
     {
       name: "scoreEnd",
-      progress: 0.34,
+      progress: M1_MAX_PROGRESS,
       u: toGlobalUVoid(pScoreEnd),
       lookAt: new THREE.Vector3(5.1, -0.02, -1.2),
     },
     {
       name: "match",
-      progress: 0.42,
+      progress: scaleFilmP(0.42),
       u: toGlobalUVoid(pMatch),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.05, -10.45),
     },
     {
       name: "doorApproach",
-      progress: 0.54,
+      progress: scaleFilmP(0.54),
       u: toGlobalUVoid(pDoorApproach),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -12.8),
     },
     {
       name: "dwellStart",
-      progress: 0.605,
+      progress: scaleFilmP(0.605),
       u: toGlobalUVoid(pDwellStart),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -15.4),
     },
     {
       name: "threshold",
-      progress: 0.62,
+      progress: scaleFilmP(0.62),
       u: toGlobalUVoid(pThreshold),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, HALL_WALL_Z),
     },
     {
       name: "dwellEnd",
-      progress: 0.635,
+      progress: scaleFilmP(0.635),
       u: lenVoid / totalLength,
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X + 0.5, 0.0, HALL_WALL_Z),
     },
     {
       name: "hallEntry",
-      progress: 0.66,
+      progress: scaleFilmP(0.66),
       u: (lenVoid + lenArc) / totalLength,
       lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station1",
-      progress: 0.692,
+      progress: scaleFilmP(0.692),
       u: toGlobalUHall(pStation1.x),
       lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station2",
-      progress: 0.75,
+      progress: scaleFilmP(0.75),
       u: toGlobalUHall(pStation2.x),
       lookAt: new THREE.Vector3(pStation2.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station3",
-      progress: 0.808,
+      progress: scaleFilmP(0.808),
       u: toGlobalUHall(pStation3.x),
       lookAt: new THREE.Vector3(pStation3.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station4",
-      progress: 0.868,
+      progress: scaleFilmP(0.868),
       u: (lenVoid + lenArc + lenHall) / totalLength,
       lookAt: new THREE.Vector3(pStation4.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "ctaDusk",
-      progress: 0.939,
+      progress: CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauStart : 0.939,
       u: (lenVoid + lenArc + lenHall + lenDusk) / totalLength,
       lookAt: new THREE.Vector3(
         RETURN_SHEET_CENTER[0],
@@ -414,18 +418,23 @@ export function runCameraPathAssertions(
   const { curvePath, waypointMap } = getFilmCameraPath();
   const warnings: string[] = [];
 
-  const uAtThreshold = sampleCameraU(0.62);
+  const pThreshold = scaleFilmP(0.62);
+  const uAtThreshold = sampleCameraU(pThreshold);
   const posThreshold = curvePath.getPointAt(uAtThreshold);
   if (Math.abs(posThreshold.z - DOOR_THRESHOLD_Z) > 0.05) {
     warnings.push(
-      `Threshold Z mismatch at p=0.62: got ${posThreshold.z.toFixed(3)}, expected ${DOOR_THRESHOLD_Z}`,
+      `Threshold Z mismatch at p=${pThreshold.toFixed(3)}: got ${posThreshold.z.toFixed(3)}, expected ${DOOR_THRESHOLD_Z}`,
     );
   }
 
+  const pSpeedA = scaleFilmP(0.56);
+  const pSpeedB = scaleFilmP(0.6);
+  const pDwellA = scaleFilmP(0.605);
+  const pDwellB = scaleFilmP(0.635);
   const speedBefore =
-    (sampleCameraU(0.6) - sampleCameraU(0.56)) / (0.6 - 0.56);
+    (sampleCameraU(pSpeedB) - sampleCameraU(pSpeedA)) / (pSpeedB - pSpeedA);
   const speedAtDwell =
-    (sampleCameraU(0.635) - sampleCameraU(0.605)) / (0.635 - 0.605);
+    (sampleCameraU(pDwellB) - sampleCameraU(pDwellA)) / (pDwellB - pDwellA);
   if (speedAtDwell >= speedBefore) {
     warnings.push(
       `Threshold dwell speed (${speedAtDwell.toFixed(3)}) is not lower than approach speed (${speedBefore.toFixed(3)})`,
@@ -433,12 +442,20 @@ export function runCameraPathAssertions(
   }
 
   const holdChecks: Array<[string, number, number]> = [
-    ["Station 1", 0.692, waypointMap.station1.position.x],
-    ["Station 2", 0.75, waypointMap.station2.position.x],
-    ["Station 3", 0.808, waypointMap.station3.position.x],
-    ["Station 4 Stats", 0.868, waypointMap.station4.position.x],
-    ["CTA Dusk", 0.939, waypointMap.ctaDusk.position.x],
-    ["End Card", 0.975, waypointMap.ctaDusk.position.x],
+    ["Station 1", scaleFilmP(0.692), waypointMap.station1.position.x],
+    ["Station 2", scaleFilmP(0.75), waypointMap.station2.position.x],
+    ["Station 3", scaleFilmP(0.808), waypointMap.station3.position.x],
+    ["Station 4 Stats", scaleFilmP(0.868), waypointMap.station4.position.x],
+    [
+      "CTA Dusk",
+      CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauStart : 0.939,
+      waypointMap.ctaDusk.position.x,
+    ],
+    [
+      "End Card",
+      CTA_THEME === "gold" ? 0.97 : 0.975,
+      waypointMap.ctaDusk.position.x,
+    ],
   ];
 
   holdChecks.forEach(([label, p, expectedX]) => {

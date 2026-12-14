@@ -5,8 +5,10 @@ import {
   COLUMN_BLOCK_HEIGHT,
   COLUMN_BLOCK_WIDTH,
   COLUMN_SPACING,
+  CTA_THEME,
   DOOR_HINGE_X,
   DOOR_WIDTH,
+  GOLD_PROGRESS,
   HALL_CAMERA_Z,
   HALL_SPECIMEN_WIDTH,
   HALL_STATION_PITCH,
@@ -22,6 +24,8 @@ import {
   STATION_ANCHOR_X,
   WORD_BASE_FONT_SIZE,
   getWordTierScale,
+  scaleFilmP,
+  unscalePreDuskP,
   type KeywordSpec,
 } from "./constants";
 import { createSeededRng } from "./state";
@@ -87,15 +91,16 @@ export function applyCameraProjectionOffset(
   const safeH = Math.max(1, height);
   const aspect = safeW / safeH;
   const isPortrait = aspect < 1.0;
+  const logicalP = unscalePreDuskP(progress);
 
-  if (progress >= 0.62) {
+  if (logicalP >= 0.62) {
     const entryT =
-      progress < 0.66
-        ? THREE.MathUtils.smoothstep(progress, 0.62, 0.66)
+      logicalP < 0.66
+        ? THREE.MathUtils.smoothstep(logicalP, 0.62, 0.66)
         : 1;
     const duskT =
-      progress >= 0.888
-        ? THREE.MathUtils.smoothstep(progress, 0.888, 0.914)
+      logicalP >= 0.888
+        ? THREE.MathUtils.smoothstep(logicalP, 0.888, 0.914)
         : 0;
     const dHall = Math.max(2.5, Math.abs(HALL_CAMERA_Z - HALL_WALL_Z));
 
@@ -156,9 +161,9 @@ export function applyCameraProjectionOffset(
     const portraitT = THREE.MathUtils.clamp((1.0 - aspect) / 0.55, 0, 1);
     cam.fov = THREE.MathUtils.lerp(DESKTOP_FOV, PORTRAIT_FOV, portraitT);
     const framingWeight =
-      progress <= 0.36
+      logicalP <= 0.36
         ? 1
-        : Math.max(0, 1 - (progress - 0.36) / 0.09);
+        : Math.max(0, 1 - (logicalP - 0.36) / 0.09);
     const pullBack = 1.68 * portraitT * framingWeight;
     if (pullBack > 0.001) {
       _tempDir.copy(pos).sub(look).normalize();
@@ -178,9 +183,9 @@ export function applyCameraProjectionOffset(
     cam.position.copy(pos);
     cam.lookAt(look);
     const framingWeight =
-      progress <= 0.36
+      logicalP <= 0.36
         ? 1
-        : Math.max(0, 1 - (progress - 0.36) / 0.09);
+        : Math.max(0, 1 - (logicalP - 0.36) / 0.09);
     const xShift = -0.18 * safeW * framingWeight;
     const yShift = -((navHeightPx + 24) / safeH) * 0.34 * safeH * framingWeight;
     if (framingWeight > 0.001) {
@@ -343,9 +348,11 @@ export function isBoxInsideSafeZone(
 ): boolean {
   const { width: w, height: h, navHeight } = vp;
   const edgeMargin = w * 0.05;
+  const logicalP = unscalePreDuskP(progress);
   if (w >= h) {
     const minLeft =
-      isHeroSheet && (progress < 0.02 || progress >= 0.84)
+      isHeroSheet &&
+      (logicalP < 0.02 || progress >= (CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauStart - 0.01 : 0.84))
         ? Math.max(edgeMargin, 0.52 * w)
         : Math.max(edgeMargin, 0.42 * w + 2);
     const maxRight = w - edgeMargin;
@@ -418,9 +425,12 @@ export function getCuratedWordLayout(
   };
 
   const evalCam = sampleCamera ?? fallbackPos;
-  const checkProgresses = [0.05, 0.08, 0.1, 0.13, 0.16, 0.2];
+  const checkProgresses = [0.05, 0.08, 0.1, 0.13, 0.16, 0.2].map((rp) =>
+    sampleCamera ? scaleFilmP(rp) : rp,
+  );
   const checkCams = QA_VIEWPORTS.flatMap((vp) =>
     checkProgresses.map((p) => {
+      const rp = sampleCamera ? unscalePreDuskP(p) : p;
       const cam = new THREE.PerspectiveCamera(
         DESKTOP_FOV,
         vp.width / vp.height,
@@ -434,7 +444,7 @@ export function getCuratedWordLayout(
       return {
         vp,
         p,
-        scanP: THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1),
+        scanP: THREE.MathUtils.clamp((rp - 0.025) / 0.175, 0, 1),
         cam,
         headerRect: getProjectedSheetHeaderRect(cam, vp.width, vp.height),
       };
@@ -589,8 +599,15 @@ export function runProjectedDiagnostics(
   const overlapRows: OverlapCheckRow[] = [];
   const hallFramingRows: HallFramingRow[] = [];
 
-  const safeProgresses = [0, 0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34, 0.939];
-  const overlapProgresses = [0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34];
+  const ctaSafeP =
+    CTA_THEME === "gold" ? GOLD_PROGRESS.goldPlateauStart : 0.939;
+  const safeProgresses = [
+    ...[0, 0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34].map(scaleFilmP),
+    ctaSafeP,
+  ];
+  const overlapProgresses = [0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34].map(
+    scaleFilmP,
+  );
 
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -619,9 +636,10 @@ export function runProjectedDiagnostics(
         p,
       );
 
-      if (p <= 0.025 || p >= 0.895) {
-        const sheetCenter = p >= 0.895 ? returnCenterVec : _sheetCenterVec;
-        const subjectName = p >= 0.895 ? "ReturnSheet" : "SampleSheet";
+      const lp = unscalePreDuskP(p);
+      if (lp <= 0.025 || p >= (ctaSafeP - 0.02)) {
+        const sheetCenter = p >= (ctaSafeP - 0.02) ? returnCenterVec : _sheetCenterVec;
+        const subjectName = p >= (ctaSafeP - 0.02) ? "ReturnSheet" : "SampleSheet";
         const corners = [
           new THREE.Vector3(-SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
           new THREE.Vector3(SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
@@ -761,8 +779,9 @@ export function runProjectedDiagnostics(
         p,
       );
 
+      const lp = unscalePreDuskP(p);
       // Words exist cleanly across S1 (0.025..0.205) prior to column condensation
-      if (p >= 0.25) {
+      if (lp >= 0.25) {
         overlapRows.push({
           viewport: vp.label,
           progress: p,
@@ -776,7 +795,7 @@ export function runProjectedDiagnostics(
         continue;
       }
 
-      const scanP = THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1);
+      const scanP = THREE.MathUtils.clamp((lp - 0.025) / 0.175, 0, 1);
       const headerRect = getProjectedSheetHeaderRect(cam, vp.width, vp.height);
       const boxes: ProjectedRect[] = [];
       let maxCapPx = 0;
@@ -838,9 +857,9 @@ export function runProjectedDiagnostics(
 
   // Populate Hall framing metrics across all 3 viewports
   const hallStations: Array<[string, number, number]> = [
-    ["Station 1", 0.692, STATION_ANCHOR_X.station1],
-    ["Station 2", 0.75, STATION_ANCHOR_X.station2],
-    ["Station 3", 0.808, STATION_ANCHOR_X.station3],
+    ["Station 1", scaleFilmP(0.692), STATION_ANCHOR_X.station1],
+    ["Station 2", scaleFilmP(0.75), STATION_ANCHOR_X.station2],
+    ["Station 3", scaleFilmP(0.808), STATION_ANCHOR_X.station3],
   ];
 
   for (const vp of QA_VIEWPORTS) {
@@ -930,7 +949,9 @@ export function evaluateDoorLeafClearance(
   let minDist = Infinity;
   let worstP = 0.54;
 
-  for (let p = 0.54; p <= 0.8901; p += 0.005) {
+  const startP = scaleFilmP(0.54);
+  const endP = scaleFilmP(0.89);
+  for (let p = startP; p <= endP + 0.0001; p += 0.005) {
     const { pos, doorAngle } = evalCameraWithDoorAtProgress(Math.min(1, p));
     const ax = DOOR_HINGE_X;
     const az = JOB_DOOR_Z;
@@ -997,7 +1018,7 @@ export function runHallLayoutDiagnostics(
     STATION_ANCHOR_X.station2,
     STATION_ANCHOR_X.station3,
   ];
-  const plateauPs = [0.692, 0.75, 0.808];
+  const plateauPs = [0.692, 0.75, 0.808].map(scaleFilmP);
 
   for (const vp of QA_VIEWPORTS) {
     const cam = new THREE.PerspectiveCamera(
@@ -1068,20 +1089,23 @@ export function runHallLayoutDiagnostics(
       };
     };
 
-    for (let step = 0; step <= 68; step++) {
-      const p = Number((0.66 + step * 0.005).toFixed(3));
-      const opac = evalFrame(p, pos, look);
-      applyCameraProjectionOffset(
-        cam,
-        vp.width,
-        vp.height,
-        vp.navHeight,
-        pos,
-        look,
-        p,
-      );
+      const rawStartP = scaleFilmP(0.66);
+      const rawEndP = scaleFilmP(0.895);
+      for (let step = 0; step <= 68; step++) {
+        const p = Number((rawStartP + step * 0.005).toFixed(3));
+        if (p > 1) break;
+        const opac = evalFrame(p, pos, look);
+        applyCameraProjectionOffset(
+          cam,
+          vp.width,
+          vp.height,
+          vp.navHeight,
+          pos,
+          look,
+          p,
+        );
 
-      if (p < 0.895) {
+        if (p < rawEndP) {
         const boxes = anchors.map((ax) =>
           projectSpec(ax, HALL_SPECIMEN_WIDTH * 0.5, cam.position.x),
         );

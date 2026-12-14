@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { TIER_CONFIG, type QualityTier } from "./constants";
+import {
+  CTA_THEME,
+  GOLD_PROGRESS,
+  TIER_CONFIG,
+  scaleFilmP,
+  type QualityTier,
+} from "./constants";
 import { getFilmCameraPath } from "./camera-path";
 import { CameraRig } from "./camera-rig";
 import { ExposureRig } from "./exposure";
@@ -182,8 +188,15 @@ function DemandBridge({
         dbH,
         p,
       );
-      const bandVisibleInFrame = p >= 0.902 && p <= 0.9185;
-      const hasReturnSheet = stateRef.current.returnSheetOpacity > 0.05 || (p >= 0.919 && p <= 0.953);
+      const bandVisibleInFrame =
+        CTA_THEME === "gold"
+          ? p >= scaleFilmP(0.902) && p <= GOLD_PROGRESS.sunrise50
+          : p >= 0.902 && p <= 0.9185;
+      const hasReturnSheet =
+        stateRef.current.returnSheetOpacity > 0.05 ||
+        (CTA_THEME === "gold"
+          ? p >= 0.848 && p <= GOLD_PROGRESS.curtain50
+          : p >= 0.919 && p <= 0.953);
       sample.rowEdge = analyzeRowEdgesAndWarmDarks(
         gridFullBufRef.current,
         dbW,
@@ -288,9 +301,12 @@ function DemandBridge({
 
         if (
           onSheetBrightnessSample &&
-          (stateRef.current.progress <= 0.08 ||
-            (stateRef.current.progress >= 0.928 &&
-              stateRef.current.progress <= 0.95))
+          (stateRef.current.progress <= scaleFilmP(0.08) ||
+            (CTA_THEME === "gold"
+              ? stateRef.current.progress >= GOLD_PROGRESS.goldPlateauStart &&
+                stateRef.current.progress <= GOLD_PROGRESS.curtainStart
+              : stateRef.current.progress >= 0.928 &&
+                stateRef.current.progress <= 0.95))
         ) {
           let bestLum = -1;
           let bestR = 0;
@@ -325,8 +341,8 @@ function DemandBridge({
 
         if (
           onHallSurfaceSample &&
-          stateRef.current.progress >= 0.66 &&
-          stateRef.current.progress <= 0.888
+          stateRef.current.progress >= scaleFilmP(0.66) &&
+          stateRef.current.progress <= scaleFilmP(0.888)
         ) {
           glCtx.readPixels(
             Math.floor(dbW * 0.72),
@@ -397,7 +413,10 @@ function DemandBridge({
             dbH,
             p,
           );
-          const bandVisibleInFrame = p >= 0.902 && p <= 0.9185;
+          const bandVisibleInFrame =
+            CTA_THEME === "gold"
+              ? p >= scaleFilmP(0.902) && p <= GOLD_PROGRESS.sunrise50
+              : p >= 0.902 && p <= 0.9185;
           const hasReturnSheet = stateRef.current.returnSheetOpacity > 0.05;
           ff.rowEdge = analyzeRowEdgesAndWarmDarks(
             gridFullBufRef.current,
@@ -532,7 +551,10 @@ export function FilmStage({
           };
         }}
       >
-        <ExposureRig stateRef={stateRef} />
+        <ExposureRig
+          stateRef={stateRef}
+          prefersReducedMotion={prefersReducedMotion}
+        />
         <CameraRig
           stateRef={stateRef}
           tier={tier}

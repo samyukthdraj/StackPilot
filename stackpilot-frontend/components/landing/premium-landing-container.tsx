@@ -6,6 +6,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { useMotion } from "@/components/providers/motion-provider";
 import type { PublicStats } from "@/lib/api/public-stats";
 import { authUtil } from "@/lib/api/auth";
+import { CTA_THEME } from "./film/constants";
 import { PremiumHero } from "./premium-hero";
 import { PremiumPageLayout } from "./premium-page-layout";
 
@@ -152,6 +153,7 @@ export function PremiumLandingContainer({
             />
             <FeaturesIndex />
             <PremiumCTA
+              variant="dark"
               onGetStarted={handleGetStarted}
               initialPublicStats={initialPublicStats}
               initialStatsFetchedAt={initialStatsFetchedAt}
@@ -167,6 +169,7 @@ export function PremiumLandingContainer({
               initialStatsFetchedAt={initialStatsFetchedAt}
             />
             <PremiumCTA
+              variant={CTA_THEME}
               onGetStarted={handleGetStarted}
               initialPublicStats={initialPublicStats}
               initialStatsFetchedAt={initialStatsFetchedAt}

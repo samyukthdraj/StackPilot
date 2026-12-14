@@ -4,15 +4,19 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import {
+  CTA_THEME,
   PALETTE,
   RETURN_SHEET_CENTER,
   TIER_CONFIG,
+  scaleFilmP,
   type QualityTier,
 } from "./constants";
 import { createSeededRng, type FilmState } from "./state";
 
 const _moteGold = new THREE.Color(PALETTE.mutedGold);
 const _sparkGold = new THREE.Color(PALETTE.gold);
+const _creamLight = new THREE.Color(PALETTE.highlight);
+const _deepBronze = new THREE.Color("#6b4e0f");
 
 interface VoidDustProps {
   stateRef: React.RefObject<FilmState>;
@@ -98,6 +102,20 @@ export function VoidDust({
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const colors = new Float32Array(voidCount * 3);
+    const colRng = createSeededRng(7331);
+    for (let i = 0; i < voidCount; i++) {
+      const c =
+        CTA_THEME === "gold"
+          ? colRng() < 0.56
+            ? _creamLight
+            : _deepBronze
+          : _sparkGold;
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return geo;
   }, [voidCount]);
 
@@ -133,13 +151,20 @@ export function VoidDust({
       const showHall = state.hallMoteOpacity > 0.005;
       hallPts.visible = showHall;
       if (showHall) {
-        // Motes stay muted paper specks in Hall, then transform into rising gold sparks (#8a6a00 -> #f5c842) during D1/D2
+        // Motes stay muted paper specks in Hall, turn gold sparks in D1, then shift to cream in sunrise light
+        const d1Start = scaleFilmP(0.886);
         const sparkMix = THREE.MathUtils.clamp(
-          (state.progress - 0.886) / 0.012,
+          (state.progress - d1Start) / 0.012,
           0,
           1,
         );
         hallMat.color.copy(_moteGold).lerp(_sparkGold, sparkMix);
+        if (CTA_THEME === "gold" && state.sunriseProgress > 0.001) {
+          hallMat.color.lerp(
+            _creamLight,
+            THREE.MathUtils.smoothstep(state.sunriseProgress, 0.08, 0.55),
+          );
+        }
         hallMat.size = THREE.MathUtils.lerp(0.034, 0.068, sparkMix);
         hallMat.opacity =
           THREE.MathUtils.lerp(0.24, 0.82, sparkMix) * state.hallMoteOpacity;
@@ -156,10 +181,12 @@ export function VoidDust({
     const duskPts = duskPtsRef.current;
     const duskMat = duskMatRef.current;
     if (duskPts && duskMat) {
-      const showDusk = state.duskDustOpacity > 0.005;
+      const showDusk =
+        state.duskDustOpacity > 0.005 && state.curtainProgress < 0.995;
       duskPts.visible = showDusk;
       if (showDusk) {
-        duskMat.opacity = 0.55 * state.duskDustOpacity;
+        duskMat.opacity =
+          (CTA_THEME === "gold" ? 0.68 : 0.55) * state.duskDustOpacity;
         if (!prefersReducedMotion) {
           duskPts.position.y = Math.sin(t * 0.42 + 0.5) * 0.06;
           duskPts.position.x = Math.cos(t * 0.3 + 0.8) * 0.04;
@@ -194,11 +221,17 @@ export function VoidDust({
         />
       </points>
 
-      <points ref={duskPtsRef} geometry={duskGeometry} visible={false}>
+      <points
+        ref={duskPtsRef}
+        geometry={duskGeometry}
+        visible={false}
+        renderOrder={4}
+      >
         <pointsMaterial
           ref={duskMatRef}
-          color={PALETTE.gold}
-          size={0.042}
+          color={CTA_THEME === "gold" ? "#ffffff" : PALETTE.gold}
+          vertexColors={CTA_THEME === "gold"}
+          size={CTA_THEME === "gold" ? 0.048 : 0.042}
           sizeAttenuation
           transparent
           opacity={0}

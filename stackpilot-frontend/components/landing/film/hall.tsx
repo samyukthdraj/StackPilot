@@ -6,6 +6,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
 import {
   ATS_CATEGORIES,
+  CTA_THEME,
+  GOLD_PROGRESS,
   HALL_CAMERA_Z,
   HALL_STATION_PITCH,
   HALL_WALL_Z,
@@ -13,6 +15,8 @@ import {
   PALETTE,
   PLAYFAIR_BOLD_WOFF,
   STATION_ANCHOR_X,
+  scaleFilmP,
+  unscalePreDuskP,
 } from "./constants";
 import { computeDuskShaderState } from "./dusk-metrics";
 import type { FilmState } from "./state";
@@ -36,7 +40,9 @@ const RING_SPEC = (() => {
   });
   const totalCheckDeg = degSum + ATS_CATEGORIES.length * RING_GAP_DEG;
   if (Math.abs(totalCheckDeg - 360) > 0.01) {
-    throw new Error(`Optimize ring sum mismatch: ${totalCheckDeg.toFixed(4)} deg`);
+    throw new Error(
+      `Optimize ring sum mismatch: ${totalCheckDeg.toFixed(4)} deg`,
+    );
   }
   return items;
 })();
@@ -138,6 +144,9 @@ const _midAmberLinear = new THREE.Color("#a8791c");
 const _deepUmberLinear = new THREE.Color("#4a3510");
 const _darkSkyLinear = new THREE.Color("#14110a");
 
+const _peakLightLinear = new THREE.Color("#f7d774");
+const _centerGlowLinear = new THREE.Color("#f3d27a");
+
 const DUSK_HALL_VERT = `
   varying vec3 vWorldPos;
   void main() {
@@ -152,6 +161,8 @@ const DUSK_HALL_FRAG = `
   uniform vec3 uSoftGold;
   uniform vec3 uWarmDoor;
   uniform vec3 uGold;
+  uniform vec3 uPeakLight;
+  uniform vec3 uCenterGlow;
   uniform vec3 uMidAmber;
   uniform vec3 uDeepUmber;
   uniform vec3 uDarkSky;
@@ -161,6 +172,9 @@ const DUSK_HALL_FRAG = `
   uniform float uTerminatorActive;
   uniform float uBandIntensity;
   uniform float uHallAlpha;
+  uniform float uUpperFalloff;
+  uniform float uSunrise;
+  uniform float uFloodFrontY;
   uniform float uSurfaceKind;
   varying vec3 vWorldPos;
 
@@ -194,13 +208,12 @@ const DUSK_HALL_FRAG = `
 
     vec3 litCol = mix(uCream, goldenSurface, clamp(uDuskMix, 0.0, 1.0));
 
-    // D2 Terminator sweep: dark #14110a strictly clamped [0..1] (never blue-black extrapolation);
-    // broad soft vertical penumbra above & below band keeps adjacent 5% row luminance steps smooth
+    // D2 Terminator sweep -> at lower third either slides down ("dark") or swells UP as Sunrise ("gold")
     float d = vWorldPos.y - uTerminatorY;
-    float darkMask = clamp(smoothstep(-2.1, 1.6, d) * clamp(uTerminatorActive, 0.0, 1.0), 0.0, 1.0);
     float edgeTaper = 1.0 - 0.34 * smoothstep(3.5, 13.0, abs(vWorldPos.x - 32.0));
-    float aboveFalloff = smoothstep(2.4, 0.0, max(0.0, d));
-    float belowFalloff = smoothstep(1.8, 0.0, max(0.0, -d));
+    float darkMask = clamp(smoothstep(-2.1, 1.6, d) * clamp(uTerminatorActive, 0.0, 1.0), 0.0, 1.0);
+    float aboveFalloff = 1.0 - smoothstep(0.0, max(0.5, uUpperFalloff), max(0.0, d));
+    float belowFalloff = 1.0 - smoothstep(0.0, 1.8, max(0.0, -d));
     float asymHalo = (d >= 0.0 ? aboveFalloff : belowFalloff) * clamp(uBandIntensity, 0.0, 1.0) * edgeTaper;
     float bandCore = exp(-pow(d / 0.72, 2.0)) * clamp(uBandIntensity, 0.0, 1.0) * edgeTaper;
 
@@ -208,6 +221,20 @@ const DUSK_HALL_FRAG = `
     vec3 edgeBandCol = mix(uWarmDoor, uGold, bandCore);
     col = mix(col, edgeBandCol, clamp(asymHalo * 0.62, 0.0, 1.0));
     col += uGold * bandCore * (0.09 + 0.03 * uGoldenHour);
+
+    if (uSunrise > 0.0005) {
+      float s = clamp(uSunrise, 0.0, 1.0);
+      float riseSoft = mix(3.2, 8.8, s);
+      float riseLit = 1.0 - smoothstep(uFloodFrontY - riseSoft, uFloodFrontY + riseSoft, vWorldPos.y);
+      float upperWarmth = smoothstep(0.05, 0.92, s);
+      vec3 darkMidWarm = mix(uDeepUmber, uMidAmber, smoothstep(0.25, 0.95, s));
+      vec3 upperWarmedSky = mix(col, darkMidWarm, upperWarmth * 0.78);
+      float centerPull = exp(-pow(length(vec2((vWorldPos.x - 39.2) / 6.2, (vWorldPos.y - 7.8) / 5.2)), 2.0));
+      vec3 outerFlood = mix(uWarmDoor, uMidAmber, 0.45 * (1.0 - centerPull));
+      vec3 innerFlood = mix(uCenterGlow, uPeakLight, centerPull);
+      vec3 floodTarget = mix(outerFlood, innerFlood, centerPull * 0.94);
+      col = mix(upperWarmedSky, floodTarget, clamp(riseLit * (0.24 + 0.76 * s), 0.0, 1.0));
+    }
 
     gl_FragColor = vec4(col, clamp(uHallAlpha, 0.0, 1.0));
     #include <tonemapping_fragment>
@@ -224,6 +251,8 @@ function createHallDuskMaterial(surfaceKind: 0 | 1 | 2): THREE.ShaderMaterial {
       uSoftGold: { value: _softGoldLinear },
       uWarmDoor: { value: _warmGoldLinear },
       uGold: { value: _goldLinear },
+      uPeakLight: { value: _peakLightLinear },
+      uCenterGlow: { value: _centerGlowLinear },
       uMidAmber: { value: _midAmberLinear },
       uDeepUmber: { value: _deepUmberLinear },
       uDarkSky: { value: _darkSkyLinear },
@@ -233,6 +262,9 @@ function createHallDuskMaterial(surfaceKind: 0 | 1 | 2): THREE.ShaderMaterial {
       uTerminatorActive: { value: 0 },
       uBandIntensity: { value: 0 },
       uHallAlpha: { value: 1 },
+      uUpperFalloff: { value: 2.4 },
+      uSunrise: { value: 0 },
+      uFloodFrontY: { value: 3.9 },
       uSurfaceKind: { value: surfaceKind },
     },
     vertexShader: DUSK_HALL_VERT,
@@ -338,7 +370,12 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
         m.position.x = hairlineBaseXs[idx] + hairlineTravel;
         const mat = m.material as THREE.MeshBasicMaterial;
         const statsFade =
-          1 - THREE.MathUtils.smoothstep(state.progress, 0.828, 0.844);
+          1 -
+          THREE.MathUtils.smoothstep(
+            state.progress,
+            scaleFilmP(0.828),
+            scaleFilmP(0.844),
+          );
         mat.opacity = 0.16 * statsFade;
         m.visible = mat.opacity > 0.005;
       });
@@ -364,10 +401,15 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
 
     // Station 1 Optimize ring: clockwise sweep with 0.01-progress stagger & overshoot-free 1.5% radial ease-out
     const p = state.progress;
+    const preP = unscalePreDuskP(p);
     sectorAssets.forEach((asset, idx) => {
-      const settleP = 0.658 + idx * 0.01;
-      const startP = settleP - 0.018;
-      const rawT = THREE.MathUtils.clamp((p - startP) / (settleP - startP), 0, 1);
+      const settleP = scaleFilmP(0.658 + idx * 0.01);
+      const startP = scaleFilmP(0.658 + idx * 0.01 - 0.018);
+      const rawT = THREE.MathUtils.clamp(
+        (p - startP) / (settleP - startP),
+        0,
+        1,
+      );
       const easeOut = 1 - Math.pow(1 - rawT, 3);
       asset.mat.uniforms.uDrawT.value = easeOut;
 
@@ -402,13 +444,23 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       s3StatusDotRef.current.position.x = THREE.MathUtils.lerp(-1.05, 1.05, s3);
     }
 
-    // Bay 5 architectural Dusk hairlines + floor horizon seam darken seamlessly into #14110a before hall fades
-    const showDuskHallProps = state.progress >= 0.882 && state.progress <= 0.920;
+    // Bay 5 architectural Dusk hairlines + floor horizon seam dissolve smoothly into rising light or dark
+    const showDuskHallProps =
+      preP >= 0.882 &&
+      (CTA_THEME === "gold" ? p <= GOLD_PROGRESS.fullFlood : p <= 0.92);
     const duskLineFade =
-      THREE.MathUtils.smoothstep(state.progress, 0.882, 0.887) *
-      (1 - THREE.MathUtils.smoothstep(state.progress, 0.912, 0.9175));
+      THREE.MathUtils.smoothstep(preP, 0.882, 0.887) *
+      (CTA_THEME === "gold"
+        ? 1 -
+          THREE.MathUtils.smoothstep(
+            p,
+            GOLD_PROGRESS.lowerThird,
+            GOLD_PROGRESS.sunrise50,
+          )
+        : 1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9175));
     if (floorHorizonRef.current) {
-      floorHorizonRef.current.visible = showDuskHallProps && duskLineFade > 0.005;
+      floorHorizonRef.current.visible =
+        showDuskHallProps && duskLineFade > 0.005;
       const mat = floorHorizonRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = 0.36 * duskLineFade;
     }
@@ -419,7 +471,6 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       mat.opacity = 0.24 * duskLineFade;
     });
 
-    // Strict #f5f0e8 during Hall & Stats Bay; D1 Golden Hour + D2 Band-Exits Shader fading seamlessly into sky gradient
     const dusk = computeDuskShaderState(
       state.progress,
       state.duskGoldenProgress,
@@ -446,6 +497,9 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       mat.uniforms.uTerminatorActive.value = dusk.terminatorActive;
       mat.uniforms.uBandIntensity.value = dusk.bandIntensity;
       mat.uniforms.uHallAlpha.value = dusk.hallAlpha;
+      mat.uniforms.uUpperFalloff.value = dusk.upperFalloff;
+      mat.uniforms.uSunrise.value = dusk.sunriseProgress;
+      mat.uniforms.uFloodFrontY.value = dusk.floodFrontY;
     });
   });
 
@@ -455,9 +509,9 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
 
   return (
     <group ref={hallGroupRef}>
-      {/* Back specimen wall (taller right-dusk alcove for smooth rising arc + terminator sweep) */}
-      <mesh position={[27.5, 3.5, HALL_WALL_Z]} material={wallDuskMats.wall}>
-        <planeGeometry args={[50, 13.8]} />
+      {/* Back specimen wall (extended top coverage cleanly avoids sunrise camera ceiling seam) */}
+      <mesh position={[27.5, 5.2, HALL_WALL_Z]} material={wallDuskMats.wall}>
+        <planeGeometry args={[50, 17.2]} />
       </mesh>
       {/* Floor */}
       <mesh
@@ -499,7 +553,12 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
         visible={false}
       >
         <planeGeometry args={[28, 0.032]} />
-        <meshBasicMaterial color="#4a3510" transparent opacity={0} depthWrite={false} />
+        <meshBasicMaterial
+          color="#4a3510"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
       </mesh>
       {duskHairlineXs.map((hx, idx) => (
         <mesh
@@ -511,7 +570,12 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
           visible={false}
         >
           <planeGeometry args={[0.025, 11.2]} />
-          <meshBasicMaterial color="#4a3510" transparent opacity={0} depthWrite={false} />
+          <meshBasicMaterial
+            color="#4a3510"
+            transparent
+            opacity={0}
+            depthWrite={false}
+          />
         </mesh>
       ))}
 
@@ -639,7 +703,11 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
         >
           <mesh>
             <planeGeometry args={[1.18, 0.42]} />
-            <meshBasicMaterial color={PALETTE.void} transparent opacity={0.07} />
+            <meshBasicMaterial
+              color={PALETTE.void}
+              transparent
+              opacity={0.07}
+            />
           </mesh>
           <Text
             font={PLAYFAIR_BOLD_WOFF}
@@ -664,7 +732,11 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
         >
           <mesh>
             <planeGeometry args={[1.22, 0.42]} />
-            <meshBasicMaterial color={PALETTE.void} transparent opacity={0.07} />
+            <meshBasicMaterial
+              color={PALETTE.void}
+              transparent
+              opacity={0.07}
+            />
           </mesh>
           <Text
             font={PLAYFAIR_BOLD_WOFF}

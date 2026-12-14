@@ -9,9 +9,45 @@ export const PALETTE = {
   missingRed: "#d4533b",
 } as const;
 
-export const FULL_FILM_TRAVEL_SVH = 1100;
-export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH; // 1200svh
-export const M1_MAX_PROGRESS = 0.34;
+export type CtaTheme = "gold" | "dark";
+
+/** Kill switch for closing film ending: "gold" = sunrise + rich gold CTA + rising curtain; "dark" = dark-amber CTA. */
+export const CTA_THEME = "gold" as CtaTheme;
+
+export const DARK_LOWER_THIRD_P = 0.914;
+export const GOLD_PROGRESS = {
+  lowerThird: 0.788,
+  sunriseStart: 0.788,
+  sunrise25: 0.801,
+  sunrise50: 0.814,
+  sunrise75: 0.827,
+  fullFlood: 0.84,
+  goldPlateauStart: 0.86,
+  goldPlateauEnd: 0.87,
+  curtainStart: 0.87,
+  curtain25: 0.9093,
+  curtain50: 0.9191,
+  curtain75: 0.9294,
+  endCardStart: 0.94,
+} as const;
+
+export const PRE_DUSK_SCALE =
+  CTA_THEME === "gold" ? GOLD_PROGRESS.lowerThird / DARK_LOWER_THIRD_P : 1;
+
+export function scaleFilmP(darkModeP: number): number {
+  return CTA_THEME === "gold" ? darkModeP * PRE_DUSK_SCALE : darkModeP;
+}
+
+export function unscalePreDuskP(p: number): number {
+  if (CTA_THEME !== "gold") return p;
+  return p >= GOLD_PROGRESS.lowerThird
+    ? DARK_LOWER_THIRD_P
+    : p / PRE_DUSK_SCALE;
+}
+
+export const FULL_FILM_TRAVEL_SVH = CTA_THEME === "gold" ? 1160 : 1100;
+export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH; // 1260svh (gold) / 1200svh (dark)
+export const M1_MAX_PROGRESS = scaleFilmP(0.34);
 export const M1_WRAPPER_HEIGHT_SVH = Math.round(
   100 + FULL_FILM_TRAVEL_SVH * M1_MAX_PROGRESS,
 );
@@ -20,16 +56,21 @@ export const M1_WRAPPER_HEIGHT_SVH = Math.round(
 export const FILM_DAMP_LAMBDA = 14;
 
 /** Scroll progress where transparent dark navbar flips to cream (S4 door threshold). */
-export const NAV_FLIP_PROGRESS = 0.61;
+export const NAV_FLIP_PROGRESS = CTA_THEME === "gold" ? scaleFilmP(0.61) : 0.61;
 
 /** Scroll progress where cream navbar flips back to transparent dark (D2 terminator dark sky). */
-export const NAV_UNFLIP_PROGRESS = 0.909;
+export const NAV_UNFLIP_PROGRESS =
+  CTA_THEME === "gold" ? scaleFilmP(0.909) : 0.909;
+
+/** In CTA_THEME="gold", cream-pill navbar resumes across flooded sunrise+gold CTA and flips dark cleanly as curtain approaches top. */
+export const NAV_GOLD_FLIP_PROGRESS = 0.826;
+export const NAV_GOLD_UNFLIP_PROGRESS = 0.928;
 
 export const FILM_ANCHOR_PROGRESS = {
-  howItWorks: 0.11,
-  features: 0.692,
-  facts: 0.868,
-  getStarted: 0.939,
+  howItWorks: scaleFilmP(0.11),
+  features: scaleFilmP(0.692),
+  facts: scaleFilmP(0.868),
+  getStarted: CTA_THEME === "gold" ? 0.865 : 0.939,
 } as const;
 
 export const PLAYFAIR_REGULAR_WOFF =

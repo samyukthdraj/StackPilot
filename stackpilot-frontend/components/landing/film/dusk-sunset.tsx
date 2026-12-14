@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { HALL_WALL_Z, PALETTE, type QualityTier } from "./constants";
+import {
+  CTA_THEME,
+  GOLD_PROGRESS,
+  HALL_WALL_Z,
+  PALETTE,
+  scaleFilmP,
+  unscalePreDuskP,
+  type QualityTier,
+} from "./constants";
 import { computeDuskShaderState } from "./dusk-metrics";
 import type { FilmState } from "./state";
 
@@ -114,7 +122,11 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
     if (!grp) return;
 
     const p = state.progress;
-    const showDuskStage = p >= 0.882 && p <= 0.926;
+    const preP = unscalePreDuskP(p);
+    const startGate = scaleFilmP(0.882);
+    const endGate =
+      CTA_THEME === "gold" ? GOLD_PROGRESS.fullFlood : 0.926;
+    const showDuskStage = p >= startGate && p <= endGate;
     grp.visible = showDuskStage;
     if (!showDuskStage) return;
 
@@ -124,9 +136,17 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       state.duskTerminatorProgress,
     );
 
-    // D1 -> D2 shafts: slow lateral drift as a function of progress; shorten from top as terminator descends
-    const shaftIn = THREE.MathUtils.smoothstep(p, 0.886, 0.893);
-    const shaftOut = 1 - THREE.MathUtils.smoothstep(p, 0.913, 0.919);
+    // D1 -> D2 shafts: slow lateral drift; dissolve seamlessly into rising sunrise light (gold) or terminator fade (dark)
+    const shaftIn = THREE.MathUtils.smoothstep(preP, 0.886, 0.893);
+    const shaftOut =
+      CTA_THEME === "gold"
+        ? 1 -
+          THREE.MathUtils.smoothstep(
+            p,
+            GOLD_PROGRESS.lowerThird,
+            GOLD_PROGRESS.sunrise75,
+          )
+        : 1 - THREE.MathUtils.smoothstep(p, 0.913, 0.919);
     const shaftIntensity = shaftIn * shaftOut;
 
     SHAFT_SPECS.forEach((spec, idx) => {
@@ -142,10 +162,17 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       }
     });
 
-    // Long soft floor shadows fade cleanly into the darkening floor (#14110a) without hard cut
+    // Long soft floor shadows dissolve cleanly into rising sunrise flood (gold) or darkened floor (dark)
     const shadowFade =
-      THREE.MathUtils.smoothstep(p, 0.886, 0.892) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
+      THREE.MathUtils.smoothstep(preP, 0.886, 0.892) *
+      (CTA_THEME === "gold"
+        ? 1 -
+          THREE.MathUtils.smoothstep(
+            p,
+            GOLD_PROGRESS.lowerThird,
+            GOLD_PROGRESS.sunrise50,
+          )
+        : 1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
     FLOOR_SHADOW_XS.forEach((baseX, idx) => {
       const mesh = shadowRefs.current[idx];
       const mat = shadowMatRefs.current[idx];
@@ -160,11 +187,18 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       }
     });
 
-    // Bay 5 specimen silhouette fades seamlessly into darkened wall (#14110a) as terminator crosses it
+    // Bay 5 specimen silhouette dissolves progressively into the rising light (never cuts)
     if (silhouetteGroupRef.current) {
       const silFade =
-        THREE.MathUtils.smoothstep(p, 0.882, 0.887) *
-        (1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
+        THREE.MathUtils.smoothstep(preP, 0.882, 0.887) *
+        (CTA_THEME === "gold"
+          ? 1 -
+            THREE.MathUtils.smoothstep(
+              p,
+              GOLD_PROGRESS.lowerThird,
+              GOLD_PROGRESS.sunrise75,
+            )
+          : 1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
       silhouetteGroupRef.current.visible = silFade > 0.005;
       if (silMat1Ref.current) silMat1Ref.current.opacity = 0.42 * silFade;
       if (silMat2Ref.current) silMat2Ref.current.opacity = 0.38 * silFade;

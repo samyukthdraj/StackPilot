@@ -13,6 +13,7 @@ import {
   JOB_WALL_Z,
   PALETTE,
   TIER_CONFIG,
+  unscalePreDuskP,
   type QualityTier,
 } from "./constants";
 import { JOB_WALL_SHEETS } from "./job-wall-data";
@@ -316,6 +317,7 @@ export function DoorPortal({ stateRef, tier }: DoorPortalProps) {
 
   useFrame(() => {
     const state = stateRef.current;
+    const lp = unscalePreDuskP(state.progress);
     const pivot = doorPivotRef.current;
     const washMat = washMatRef.current;
     const edgeGlowMat = edgeGlowMatRef.current;
@@ -340,7 +342,7 @@ export function DoorPortal({ stateRef, tier }: DoorPortalProps) {
 
     // Warm vertical gap strip (#e9b84a) & void floor light wedge engage strictly past 0.5 degrees
     const pastLeakThreshold = state.doorAngle > LIGHT_LEAK_THRESHOLD_RAD;
-    const beforeCreamSettle = state.progress < 0.655;
+    const beforeCreamSettle = lp < 0.655;
     const voidFade =
       1 - THREE.MathUtils.clamp((state.bgWarmth - 0.55) / 0.38, 0, 1);
     const sinAngle = Math.sin(Math.min(Math.PI * 0.5, state.doorAngle));
@@ -372,21 +374,21 @@ export function DoorPortal({ stateRef, tier }: DoorPortalProps) {
 
     if (leafShadowMatRef.current) {
       leafShadowMatRef.current.opacity =
-        THREE.MathUtils.clamp(state.progress / 0.35, 0, 1) * 0.55 * voidFade;
+        THREE.MathUtils.clamp(lp / 0.35, 0, 1) * 0.55 * voidFade;
     }
 
     // Wall visibility (keep cream side unflipped without x-reflection so aperture never clips!)
     if (wallVoidRef.current) {
-      wallVoidRef.current.visible = state.progress < 0.65;
+      wallVoidRef.current.visible = lp < 0.65;
     }
     if (wallCreamRef.current) {
-      wallCreamRef.current.visible = state.progress < 0.72;
+      wallCreamRef.current.visible = lp < 0.72;
     }
 
     // Scoped lighting for Door/Frame/Sill only (Zero impact on WeightedColumns <0.50 or CreamHall)
     const doorLightGate =
-      THREE.MathUtils.smoothstep(state.progress, 0.48, 0.53) *
-      (1 - THREE.MathUtils.smoothstep(state.progress, 0.67, 0.72));
+      THREE.MathUtils.smoothstep(lp, 0.48, 0.53) *
+      (1 - THREE.MathUtils.smoothstep(lp, 0.67, 0.72));
     if (doorAmbientRef.current) {
       doorAmbientRef.current.intensity = 0.24 * doorLightGate;
     }

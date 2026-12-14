@@ -8,6 +8,7 @@ import {
   JOB_SIBLING_Z,
   PALETTE,
   TIER_CONFIG,
+  unscalePreDuskP,
   type QualityTier,
 } from "./constants";
 import { JOB_WALL_SHEETS, type JobWallSheetSpec } from "./job-wall-data";
@@ -229,16 +230,17 @@ export function JobWall({ stateRef, tier }: JobWallProps) {
 
   useFrame(() => {
     const state = stateRef.current;
+    const lp = unscalePreDuskP(state.progress);
     const wallGroup = wallGroupRef.current;
     const raysGroup = raysGroupRef.current;
     if (!wallGroup || !raysGroup) return;
 
     // Visible from late S2 through door approach; hidden once deep inside Hall
-    const showWall = state.progress >= 0.25 && state.progress <= 0.67;
+    const showWall = lp >= 0.25 && lp <= 0.67;
     wallGroup.visible = showWall;
 
     if (showWall) {
-      const appear = THREE.MathUtils.clamp((state.progress - 0.26) / 0.08, 0, 1);
+      const appear = THREE.MathUtils.clamp((lp - 0.26) / 0.08, 0, 1);
       const dimOthers = 1 - state.jobReadProgress * 0.58;
       const wallFadeOut = 1 - THREE.MathUtils.clamp((state.bgWarmth - 0.4) / 0.35, 0, 1);
       const opacity = appear * dimOthers * wallFadeOut;
@@ -250,8 +252,7 @@ export function JobWall({ stateRef, tier }: JobWallProps) {
     }
 
     // Reading rays strictly gone by p = 0.52 (rayProgress === 0)
-    const rayActive =
-      state.progress < 0.518 && state.rayProgress > 0.005;
+    const rayActive = lp < 0.518 && state.rayProgress > 0.005;
     raysGroup.visible = rayActive;
     if (rayActive) {
       const railSlide = THREE.MathUtils.clamp(state.railProgress, 0, 1);
