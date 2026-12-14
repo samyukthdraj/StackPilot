@@ -4,9 +4,15 @@ import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { useMotion } from "@/components/providers/motion-provider";
+import type { PublicStats } from "@/lib/api/public-stats";
 import { usePublicStats } from "@/lib/hooks/use-public-stats";
 import {
   buildStatTiles,
+  computeStatCountWindow,
+  evaluateStatTileAtProgress,
+  FACTS_COUNT_BASE_START,
+  FACTS_COUNT_STAGGER,
   formatStatTileValue,
 } from "@/lib/landing/public-stats-tiles";
 import { attachMagneticButtons } from "../magnetic";
@@ -32,6 +38,8 @@ export interface FilmOverlayElements {
 
 interface FilmOverlayProps {
   debugMode: boolean;
+  initialPublicStats?: PublicStats | null;
+  initialStatsFetchedAt?: number;
   onRegisterElements: (elements: FilmOverlayElements) => void;
   onGetStarted: () => void;
   onSeeHowItWorks: () => void;
@@ -44,6 +52,8 @@ interface FilmOverlayProps {
 
 export function FilmOverlay({
   debugMode,
+  initialPublicStats = null,
+  initialStatsFetchedAt,
   onRegisterElements,
   onGetStarted,
   onSeeHowItWorks,
@@ -53,9 +63,28 @@ export function FilmOverlay({
   onFocusEndCard,
   onBackToTop,
 }: FilmOverlayProps) {
-  const { data: stats } = usePublicStats();
+  const { prefersReducedMotion } = useMotion();
+  const { data: stats } = usePublicStats({
+    initialData: initialPublicStats,
+    initialDataUpdatedAt: initialStatsFetchedAt,
+  });
   const tiles = useMemo(() => buildStatTiles(stats), [stats]);
   const tilesRef = useRef(tiles);
+  const lastProgressRef = useRef(0);
+  const initializedTilesRef = useRef(false);
+  const prevNumericRef = useRef<Array<number | null>>([null, null, null, null]);
+  const activeTweensRef = useRef<Array<gsap.core.Tween | null>>([
+    null,
+    null,
+    null,
+    null,
+  ]);
+  const tweenOverridesRef = useRef<Array<string | null>>([
+    null,
+    null,
+    null,
+    null,
+  ]);
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const heroElRef = useRef<HTMLDivElement>(null);
@@ -72,20 +101,80 @@ export function FilmOverlay({
   const endCardElRef = useRef<HTMLElement>(null);
   const endRuleElRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    tilesRef.current = tiles;
-  }, [tiles]);
-
-  const syncFactsCount = useCallback((ratio: number) => {
+  const syncFactsCount = useCallback((progress: number) => {
+    lastProgressRef.current = progress;
     const activeTiles = tilesRef.current;
     activeTiles.forEach((tile, idx) => {
       const el = factsNumRefs.current[idx];
       if (!el) return;
-      const formatted = formatStatTileValue(tile, ratio);
-      if (el.textContent !== formatted) {
-        el.textContent = formatted;
+      const { display } = evaluateStatTileAtProgress(tile, progress, idx);
+      const out = tweenOverridesRef.current[idx] ?? display;
+      if (el.textContent !== out) {
+        el.textContent = out;
       }
     });
+  }, []);
+
+  useEffect(() => {
+    tilesRef.current = tiles;
+    const p = lastProgressRef.current;
+
+    if (!initializedTilesRef.current) {
+      initializedTilesRef.current = true;
+      prevNumericRef.current = tiles.map((t) => t.numericValue ?? null);
+      syncFactsCount(p);
+      return;
+    }
+
+    tiles.forEach((tile, idx) => {
+      const prev = prevNumericRef.current[idx];
+      const next = tile.numericValue ?? null;
+      if (prev === next) return;
+      prevNumericRef.current[idx] = next;
+
+      activeTweensRef.current[idx]?.kill();
+      activeTweensRef.current[idx] = null;
+
+      const settledAtRest =
+        next !== null &&
+        p >=
+          FACTS_COUNT_BASE_START +
+            idx * FACTS_COUNT_STAGGER +
+            computeStatCountWindow(next);
+
+      if (!prefersReducedMotion && settledAtRest && next !== null) {
+        const proxy = { val: prev ?? 0 };
+        const suffix = tile.suffix ?? "";
+        activeTweensRef.current[idx] = gsap.to(proxy, {
+          val: next,
+          duration: 0.8,
+          ease: "power2.out",
+          onUpdate: () => {
+            const formatted = `${Math.round(proxy.val).toLocaleString("en-US")}${suffix}`;
+            tweenOverridesRef.current[idx] = formatted;
+            const el = factsNumRefs.current[idx];
+            if (el && el.textContent !== formatted) {
+              el.textContent = formatted;
+            }
+          },
+          onComplete: () => {
+            tweenOverridesRef.current[idx] = null;
+            activeTweensRef.current[idx] = null;
+            syncFactsCount(lastProgressRef.current);
+          },
+        });
+      } else {
+        tweenOverridesRef.current[idx] = null;
+        syncFactsCount(p);
+      }
+    });
+  }, [tiles, prefersReducedMotion, syncFactsCount]);
+
+  useEffect(() => {
+    const tweens = activeTweensRef.current;
+    return () => {
+      tweens.forEach((tw) => tw?.kill());
+    };
   }, []);
 
   const limitSummary = stats

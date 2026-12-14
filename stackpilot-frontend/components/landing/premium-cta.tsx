@@ -4,15 +4,24 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { attachMagneticButtons } from "./magnetic";
-import { usePublicStats } from "@/lib/hooks/use-public-stats";
+import { usePublicStats, type PublicStats } from "@/lib/hooks/use-public-stats";
 
 interface PremiumCTAProps {
   onGetStarted: () => void;
+  initialPublicStats?: PublicStats | null;
+  initialStatsFetchedAt?: number;
 }
 
-export function PremiumCTA({ onGetStarted }: PremiumCTAProps) {
+export function PremiumCTA({
+  onGetStarted,
+  initialPublicStats = null,
+  initialStatsFetchedAt,
+}: PremiumCTAProps) {
   const sectionRef = useRef<HTMLElement>(null);
-  const { data: stats } = usePublicStats();
+  const { data: stats } = usePublicStats({
+    initialData: initialPublicStats,
+    initialDataUpdatedAt: initialStatsFetchedAt,
+  });
 
   const limitSummary = stats
     ? `NO CREDIT CARD REQUIRED • FREE PLAN: ${stats.limits.dailyResumeScans} SCANS PER DAY`

@@ -64,7 +64,7 @@ describe('PublicService', () => {
     });
   });
 
-  it('caches stats for 10 minutes across repeated calls', async () => {
+  it('caches stats for 60 seconds across repeated calls', async () => {
     await service.getStats();
     await service.getStats();
 

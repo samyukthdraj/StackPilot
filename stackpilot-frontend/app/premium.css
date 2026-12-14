@@ -1740,6 +1740,7 @@ html.auth-redirecting .premium-landing-root {
 
 .film-facts-inner {
   width: min(1160px, 100%);
+  transform: translate3d(var(--facts-drift-x, 0px), 0, 0);
 }
 
 .film-facts-head {
@@ -1785,6 +1786,7 @@ html.auth-redirecting .premium-landing-root {
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: #0d0d0d;
 }
 

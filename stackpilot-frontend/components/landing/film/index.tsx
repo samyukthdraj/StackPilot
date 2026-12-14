@@ -12,6 +12,7 @@ import {
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
+import type { PublicStats } from "@/lib/api/public-stats";
 import {
   FILM_ANCHOR_PROGRESS,
   FILM_DAMP_LAMBDA,
@@ -113,6 +114,8 @@ function getServerCapabilities(): ClientCapabilities {
 interface WordsMatterFilmProps {
   debugMode: boolean;
   debugFallbackReason?: string | null;
+  initialPublicStats?: PublicStats | null;
+  initialStatsFetchedAt?: number;
   onGetStarted: () => void;
   onSkipToFeatures: () => void;
   onFallbackChange?: (isFallback: boolean) => void;
@@ -122,6 +125,8 @@ interface WordsMatterFilmProps {
 export function WordsMatterFilm({
   debugMode,
   debugFallbackReason,
+  initialPublicStats = null,
+  initialStatsFetchedAt,
   onGetStarted,
   onSkipToFeatures,
   onFallbackChange,
@@ -353,6 +358,10 @@ export function WordsMatterFilm({
           1,
           Math.max(0, (s.progress - 0.846) / (0.89 - 0.846)),
         );
+        const factsEntRaw = Math.min(1, factsU / 0.25);
+        const factsEnt = 1 - Math.pow(1 - factsEntRaw, 3);
+        const factsDrift = (1 - factsEnt) * 38 + (0.5 - factsU) * 18;
+        facts.style.setProperty("--facts-drift-x", `${factsDrift.toFixed(2)}px`);
         const headLines = facts.querySelectorAll<HTMLElement>(
           "[data-facts-mask]",
         );
@@ -365,7 +374,7 @@ export function WordsMatterFilm({
         const statNumLines =
           facts.querySelectorAll<HTMLElement>("[data-facts-num]");
         for (let i = 0; i < statNumLines.length; i++) {
-          const numStart = 0.844 + i * 0.004;
+          const numStart = 0.846 + i * 0.004;
           const t = Math.min(
             1,
             Math.max(0, (s.progress - numStart) / 0.014),
@@ -374,7 +383,7 @@ export function WordsMatterFilm({
           statNumLines[i].style.transform =
             `translate3d(0, ${((1 - eased) * 105).toFixed(2)}%, 0)`;
         }
-        syncFactsCount(s.factsCountProgress);
+        syncFactsCount(s.progress);
       }
       if (cta) {
         cta.style.opacity = String(s.ctaOverlayOpacity);
@@ -758,6 +767,8 @@ export function WordsMatterFilm({
 
         <FilmOverlay
           debugMode={debugMode}
+          initialPublicStats={initialPublicStats}
+          initialStatsFetchedAt={initialStatsFetchedAt}
           onRegisterElements={handleRegisterOverlayElements}
           onGetStarted={onGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}

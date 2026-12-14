@@ -4,20 +4,33 @@ import { useMemo, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { usePublicStats } from "@/lib/hooks/use-public-stats";
+import { usePublicStats, type PublicStats } from "@/lib/hooks/use-public-stats";
 import {
   buildStatTiles,
   formatStatTileValue,
 } from "@/lib/landing/public-stats-tiles";
 
-export function PremiumStats() {
+interface PremiumStatsProps {
+  initialPublicStats?: PublicStats | null;
+  initialStatsFetchedAt?: number;
+}
+
+export function PremiumStats({
+  initialPublicStats = null,
+  initialStatsFetchedAt,
+}: PremiumStatsProps = {}) {
   const sectionRef = useRef<HTMLElement>(null);
   const hasRevealedRef = useRef(false);
   const completedCountIdsRef = useRef<Set<string>>(new Set());
-  const { data: stats } = usePublicStats();
+  const { data: stats } = usePublicStats({
+    initialData: initialPublicStats,
+    initialDataUpdatedAt: initialStatsFetchedAt,
+  });
 
   const tiles = useMemo(() => buildStatTiles(stats), [stats]);
-  const tilesSignature = tiles.map((tile) => tile.id).join("|");
+  const tilesSignature = tiles
+    .map((tile) => `${tile.id}:${tile.numericValue ?? "none"}`)
+    .join("|");
 
   useGSAP(
     () => {

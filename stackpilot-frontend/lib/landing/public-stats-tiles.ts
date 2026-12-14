@@ -1,6 +1,9 @@
-import type { PublicStats } from "@/lib/hooks/use-public-stats";
+import type { PublicStats } from "@/lib/api/public-stats";
 
-export const STATS_LIVE_THRESHOLD = 100;
+export const MIN_PUBLIC_COUNT = 0;
+
+export const FACTS_COUNT_BASE_START = 0.846;
+export const FACTS_COUNT_STAGGER = 0.004;
 
 export interface MetricTile {
   id: string;
@@ -14,86 +17,89 @@ export interface MetricTile {
 export function buildStatTiles(
   stats: PublicStats | null | undefined,
 ): MetricTile[] {
-  const resumesTile: MetricTile =
-    stats && stats.resumesAnalyzed >= STATS_LIVE_THRESHOLD
-      ? {
-          id: `resumes-live-${stats.resumesAnalyzed}`,
-          numericValue: stats.resumesAnalyzed,
-          label: "Resumes Analyzed",
-          description: "PDF resumes parsed and scored across StackPilot",
-        }
-      : {
-          id: "ats-categories",
-          numericValue: 6,
-          label: "ATS Scoring Categories",
-          description:
-            "Evaluated across skills, projects, experience, structure, keywords, and action verbs",
-        };
+  const jobsCount =
+    stats && stats.jobsIndexed >= MIN_PUBLIC_COUNT
+      ? stats.jobsIndexed
+      : undefined;
+  const companiesCount =
+    stats && stats.companiesIndexed >= MIN_PUBLIC_COUNT
+      ? stats.companiesIndexed
+      : undefined;
+  const resumesCount =
+    stats && stats.resumesAnalyzed >= MIN_PUBLIC_COUNT
+      ? stats.resumesAnalyzed
+      : undefined;
+  const accountsCount =
+    stats && stats.registeredDevelopers >= MIN_PUBLIC_COUNT
+      ? stats.registeredDevelopers
+      : undefined;
 
-  const jobsTile: MetricTile =
-    stats && stats.jobsIndexed >= STATS_LIVE_THRESHOLD
-      ? {
-          id: `jobs-live-${stats.jobsIndexed}`,
-          numericValue: stats.jobsIndexed,
-          label: "Jobs Indexed",
-          description: "Developer job listings synced across connected sources",
-        }
-      : {
-          id: "job-sources",
-          numericValue: 3,
-          label: "Job Sources Searched",
-          description:
-            "Live listings aggregated across JSearch, Adzuna, and Arbeitnow",
-        };
+  return [
+    {
+      id: "jobs-indexed",
+      numericValue: jobsCount,
+      displayText: "—",
+      label: "Jobs indexed",
+      description:
+        "Developer job listings aggregated across connected job feeds",
+    },
+    {
+      id: "companies-indexed",
+      numericValue: companiesCount,
+      displayText: "—",
+      label: "Companies indexed",
+      description: "Distinct employers across indexed developer listings",
+    },
+    {
+      id: "resumes-analyzed",
+      numericValue: resumesCount,
+      displayText: "—",
+      label: "Resumes analyzed",
+      description: "Uploaded PDF resumes scored across 6 ATS categories",
+    },
+    {
+      id: "registered-accounts",
+      numericValue: accountsCount,
+      displayText: "—",
+      label: "Registered accounts",
+      description: "Developer accounts created on StackPilot",
+    },
+  ];
+}
 
-  const companiesOrScansTile: MetricTile =
-    stats && stats.companiesIndexed >= STATS_LIVE_THRESHOLD
-      ? {
-          id: `companies-live-${stats.companiesIndexed}`,
-          numericValue: stats.companiesIndexed,
-          label: "Companies Indexed",
-          description: "Distinct employers across indexed developer listings",
-        }
-      : stats
-        ? {
-            id: `free-scans-live-${stats.limits.dailyResumeScans}`,
-            numericValue: stats.limits.dailyResumeScans,
-            label: "Free Scans Per Day",
-            description: `Daily resume scans on the free tier (${stats.limits.freeTierSavedJobs} saved jobs max)`,
-          }
-        : {
-            id: "free-scans-fact",
-            displayText: "Free",
-            label: "Daily Resume Scans",
-            description:
-              "Includes daily free-tier resume scans and job match tracking",
-          };
-
-  const developersOrUploadTile: MetricTile =
-    stats && stats.registeredDevelopers >= STATS_LIVE_THRESHOLD
-      ? {
-          id: `developers-live-${stats.registeredDevelopers}`,
-          numericValue: stats.registeredDevelopers,
-          label: "Registered Developers",
-          description:
-            "Developers using StackPilot for resume optimization and matching",
-        }
-      : {
-          id: "pdf-limit",
-          numericValue: 5,
-          suffix: "MB",
-          label: "PDF Resumes Up To 5MB",
-          description:
-            "Text extracted from selectable PDF resumes and parsed with Gemini AI",
-        };
-
-  return [resumesTile, jobsTile, companiesOrScansTile, developersOrUploadTile];
+export function computeStatCountWindow(value: number): number {
+  const raw = 0.01 + 0.007 * Math.log10(Math.max(value, 1));
+  return Math.min(0.036, Math.max(0.01, raw));
 }
 
 export function formatStatTileValue(tile: MetricTile, ratio = 1): string {
   if (tile.numericValue === undefined) {
-    return tile.displayText ?? "";
+    return tile.displayText ?? "—";
   }
   const scaled = Math.round(tile.numericValue * Math.min(1, Math.max(0, ratio)));
   return `${scaled.toLocaleString("en-US")}${tile.suffix ?? ""}`;
+}
+
+export function evaluateStatTileAtProgress(
+  tile: MetricTile,
+  progress: number,
+  index: number,
+): { display: string; settled: boolean; rawRatio: number } {
+  if (tile.numericValue === undefined) {
+    return {
+      display: tile.displayText ?? "—",
+      settled: true,
+      rawRatio: 1,
+    };
+  }
+  const startP = FACTS_COUNT_BASE_START + index * FACTS_COUNT_STAGGER;
+  const winLen = computeStatCountWindow(tile.numericValue);
+  const rawRatio = Math.min(1, Math.max(0, (progress - startP) / winLen));
+  const eased = 1 - Math.pow(1 - rawRatio, 3);
+  const scaled = Math.round(tile.numericValue * eased);
+  return {
+    display: `${scaled.toLocaleString("en-US")}${tile.suffix ?? ""}`,
+    settled: rawRatio >= 1,
+    rawRatio,
+  };
 }

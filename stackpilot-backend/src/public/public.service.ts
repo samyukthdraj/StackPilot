@@ -17,7 +17,7 @@ export interface PublicStatsResponse {
   };
 }
 
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_TTL_MS = 60 * 1000;
 
 @Injectable()
 export class PublicService {

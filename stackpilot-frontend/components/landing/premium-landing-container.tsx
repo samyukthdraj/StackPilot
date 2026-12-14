@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { useMotion } from "@/components/providers/motion-provider";
+import type { PublicStats } from "@/lib/api/public-stats";
 import { authUtil } from "@/lib/api/auth";
 import { PremiumHero } from "./premium-hero";
 import { PremiumPageLayout } from "./premium-page-layout";
@@ -73,7 +74,15 @@ function getServerFilmFlags(): FilmFlags {
   return DEFAULT_FILM_FLAGS;
 }
 
-export function PremiumLandingContainer() {
+interface PremiumLandingContainerProps {
+  initialPublicStats?: PublicStats | null;
+  initialStatsFetchedAt?: number;
+}
+
+export function PremiumLandingContainer({
+  initialPublicStats = null,
+  initialStatsFetchedAt,
+}: PremiumLandingContainerProps = {}) {
   const router = useRouter();
   const { scrollTo } = useMotion();
   const [filmFallback, setFilmFallback] = useState(false);
@@ -114,6 +123,8 @@ export function PremiumLandingContainer() {
           <WordsMatterFilm
             debugMode={filmFlags.debug}
             debugFallbackReason={filmFlags.debugFallback}
+            initialPublicStats={initialPublicStats}
+            initialStatsFetchedAt={initialStatsFetchedAt}
             onGetStarted={handleGetStarted}
             onSkipToFeatures={handleSkipToFeatures}
             onFallbackChange={handleFallbackChange}
@@ -136,17 +147,31 @@ export function PremiumLandingContainer() {
 
         {showLegacyPage && (
           <>
-            <PremiumStats />
+            <PremiumStats
+              initialPublicStats={initialPublicStats}
+              initialStatsFetchedAt={initialStatsFetchedAt}
+            />
             <FeaturesIndex />
-            <PremiumCTA onGetStarted={handleGetStarted} />
+            <PremiumCTA
+              onGetStarted={handleGetStarted}
+              initialPublicStats={initialPublicStats}
+              initialStatsFetchedAt={initialStatsFetchedAt}
+            />
           </>
         )}
 
         {showStaticFallback && (
           <>
             <FeaturesIndex />
-            <PremiumStats />
-            <PremiumCTA onGetStarted={handleGetStarted} />
+            <PremiumStats
+              initialPublicStats={initialPublicStats}
+              initialStatsFetchedAt={initialStatsFetchedAt}
+            />
+            <PremiumCTA
+              onGetStarted={handleGetStarted}
+              initialPublicStats={initialPublicStats}
+              initialStatsFetchedAt={initialStatsFetchedAt}
+            />
           </>
         )}
       </PremiumPageLayout>

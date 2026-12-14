@@ -215,9 +215,7 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
         m.position.x = hairlineBaseXs[idx] + hairlineTravel;
         const mat = m.material as THREE.MeshBasicMaterial;
         const statsFade =
-          idx === 3
-            ? 1 - THREE.MathUtils.smoothstep(state.progress, 0.834, 0.848)
-            : 1;
+          1 - THREE.MathUtils.smoothstep(state.progress, 0.828, 0.844);
         mat.opacity = 0.16 * statsFade;
         m.visible = mat.opacity > 0.005;
       });

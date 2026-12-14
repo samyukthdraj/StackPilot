@@ -11,7 +11,7 @@ export class PublicController {
 
   @Get('stats')
   @Throttle({ default: { limit: 30, ttl: 60000 } })
-  @Header('Cache-Control', 'public, max-age=600')
+  @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({
     summary: 'Get public aggregate platform counts and free-tier limits',
   })
