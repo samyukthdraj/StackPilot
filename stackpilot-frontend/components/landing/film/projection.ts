@@ -88,14 +88,14 @@ export function applyCameraProjectionOffset(
   const aspect = safeW / safeH;
   const isPortrait = aspect < 1.0;
 
-  if (progress >= 0.471) {
+  if (progress >= 0.62) {
     const entryT =
-      progress < 0.515
-        ? THREE.MathUtils.smoothstep(progress, 0.471, 0.515)
+      progress < 0.66
+        ? THREE.MathUtils.smoothstep(progress, 0.62, 0.66)
         : 1;
     const duskT =
-      progress >= 0.824
-        ? THREE.MathUtils.smoothstep(progress, 0.824, 0.868)
+      progress >= 0.888
+        ? THREE.MathUtils.smoothstep(progress, 0.888, 0.914)
         : 0;
     const dHall = Math.max(2.5, Math.abs(HALL_CAMERA_Z - HALL_WALL_Z));
 
@@ -122,11 +122,13 @@ export function applyCameraProjectionOffset(
         cam.position.addScaledVector(_tempDir, pullBack);
       }
       cam.lookAt(look);
-      const yHall = THREE.MathUtils.lerp(0, safeH * 0.1, entryT);
+      // Portrait Hall places specimen in bottom 58% (center ~71% height -> negative yOff -0.21 * H)
+      const yHall = THREE.MathUtils.lerp(0, -safeH * 0.21, entryT);
       const yOff = THREE.MathUtils.lerp(yHall, safeH * 0.145, duskT);
       cam.setViewOffset(safeW, safeH, 0, yOff, safeW, safeH);
     } else {
-      const targetVisW = 8.08;
+      // Desktop Hall centers active specimen at 70% width (viewOffset -0.20*W), <= 50% wide, <= 8% next peek
+      const targetVisW = 8.0;
       const hallFovRad = 2 * Math.atan(targetVisW / (2 * aspect * dHall));
       const hallFov = THREE.MathUtils.clamp(
         THREE.MathUtils.radToDeg(hallFovRad),
@@ -138,7 +140,7 @@ export function applyCameraProjectionOffset(
       cam.position.copy(pos);
       cam.lookAt(look);
       const heroYShift = -((navHeightPx + 24) / safeH) * 0.34 * safeH;
-      const entryXShift = THREE.MathUtils.lerp(0, -0.1 * safeW, entryT);
+      const entryXShift = THREE.MathUtils.lerp(0, -0.2 * safeW, entryT);
       const xShift = THREE.MathUtils.lerp(entryXShift, -0.18 * safeW, duskT);
       const yShift = THREE.MathUtils.lerp(0, heroYShift, duskT);
       cam.setViewOffset(safeW, safeH, xShift, yShift, safeW, safeH);
@@ -154,9 +156,9 @@ export function applyCameraProjectionOffset(
     const portraitT = THREE.MathUtils.clamp((1.0 - aspect) / 0.55, 0, 1);
     cam.fov = THREE.MathUtils.lerp(DESKTOP_FOV, PORTRAIT_FOV, portraitT);
     const framingWeight =
-      progress <= 0.28
+      progress <= 0.36
         ? 1
-        : Math.max(0, 1 - (progress - 0.28) / 0.08);
+        : Math.max(0, 1 - (progress - 0.36) / 0.09);
     const pullBack = 1.68 * portraitT * framingWeight;
     if (pullBack > 0.001) {
       _tempDir.copy(pos).sub(look).normalize();
@@ -176,9 +178,9 @@ export function applyCameraProjectionOffset(
     cam.position.copy(pos);
     cam.lookAt(look);
     const framingWeight =
-      progress <= 0.28
+      progress <= 0.36
         ? 1
-        : Math.max(0, 1 - (progress - 0.28) / 0.08);
+        : Math.max(0, 1 - (progress - 0.36) / 0.09);
     const xShift = -0.18 * safeW * framingWeight;
     const yShift = -((navHeightPx + 24) / safeH) * 0.34 * safeH * framingWeight;
     if (framingWeight > 0.001) {
@@ -388,8 +390,8 @@ export function getCuratedWordLayout(
   if (cachedCuratedLayout && !sampleCamera) return cachedCuratedLayout;
 
   const fallbackPos = (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => {
-    if (p <= 0.085) {
-      const t = THREE.MathUtils.clamp((p - 0.02) / 0.065, 0, 1);
+    if (p <= 0.11) {
+      const t = THREE.MathUtils.clamp((p - 0.025) / 0.085, 0, 1);
       outPos.lerpVectors(
         new THREE.Vector3(0.32, 0.16, 6.65),
         new THREE.Vector3(0.72, 0.22, 7.15),
@@ -401,7 +403,7 @@ export function getCuratedWordLayout(
         t,
       );
     } else {
-      const t = THREE.MathUtils.clamp((p - 0.085) / 0.067, 0, 1);
+      const t = THREE.MathUtils.clamp((p - 0.11) / 0.095, 0, 1);
       outPos.lerpVectors(
         new THREE.Vector3(0.72, 0.22, 7.15),
         new THREE.Vector3(1.15, 0.26, 7.25),
@@ -416,7 +418,7 @@ export function getCuratedWordLayout(
   };
 
   const evalCam = sampleCamera ?? fallbackPos;
-  const checkProgresses = [0.036, 0.06, 0.085, 0.11, 0.135, 0.152];
+  const checkProgresses = [0.05, 0.08, 0.1, 0.13, 0.16, 0.2];
   const checkCams = QA_VIEWPORTS.flatMap((vp) =>
     checkProgresses.map((p) => {
       const cam = new THREE.PerspectiveCamera(
@@ -432,7 +434,7 @@ export function getCuratedWordLayout(
       return {
         vp,
         p,
-        scanP: THREE.MathUtils.clamp((p - 0.02) / 0.132, 0, 1),
+        scanP: THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1),
         cam,
         headerRect: getProjectedSheetHeaderRect(cam, vp.width, vp.height),
       };
@@ -587,8 +589,8 @@ export function runProjectedDiagnostics(
   const overlapRows: OverlapCheckRow[] = [];
   const hallFramingRows: HallFramingRow[] = [];
 
-  const safeProgresses = [0, 0.06, 0.085, 0.11, 0.135, 0.152, 0.205, 0.258, 0.896];
-  const overlapProgresses = [0.06, 0.085, 0.11, 0.135, 0.152, 0.205, 0.258];
+  const safeProgresses = [0, 0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34, 0.928];
+  const overlapProgresses = [0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34];
 
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -617,9 +619,9 @@ export function runProjectedDiagnostics(
         p,
       );
 
-      if (p <= 0.02 || p >= 0.85) {
-        const sheetCenter = p >= 0.85 ? returnCenterVec : _sheetCenterVec;
-        const subjectName = p >= 0.85 ? "ReturnSheet" : "SampleSheet";
+      if (p <= 0.025 || p >= 0.895) {
+        const sheetCenter = p >= 0.895 ? returnCenterVec : _sheetCenterVec;
+        const subjectName = p >= 0.895 ? "ReturnSheet" : "SampleSheet";
         const corners = [
           new THREE.Vector3(-SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
           new THREE.Vector3(SHEET_WIDTH * 0.5, SHEET_HEIGHT * 0.5, 0),
@@ -648,8 +650,8 @@ export function runProjectedDiagnostics(
           bottomPct: (maxY / vp.height) * 100,
           violations: ok ? 0 : 1,
         });
-      } else if (p <= 0.16) {
-        const scanP = THREE.MathUtils.clamp((p - 0.02) / 0.132, 0, 1);
+      } else if (p <= 0.21) {
+        const scanP = THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1);
         let minX = Infinity;
         let maxX = -Infinity;
         let minY = Infinity;
@@ -759,8 +761,8 @@ export function runProjectedDiagnostics(
         p,
       );
 
-      // Words exist cleanly across S1 (0.02..0.152) prior to column condensation
-      if (p >= 0.185) {
+      // Words exist cleanly across S1 (0.025..0.205) prior to column condensation
+      if (p >= 0.25) {
         overlapRows.push({
           viewport: vp.label,
           progress: p,
@@ -774,7 +776,7 @@ export function runProjectedDiagnostics(
         continue;
       }
 
-      const scanP = THREE.MathUtils.clamp((p - 0.02) / 0.132, 0, 1);
+      const scanP = THREE.MathUtils.clamp((p - 0.025) / 0.175, 0, 1);
       const headerRect = getProjectedSheetHeaderRect(cam, vp.width, vp.height);
       const boxes: ProjectedRect[] = [];
       let maxCapPx = 0;
@@ -836,10 +838,9 @@ export function runProjectedDiagnostics(
 
   // Populate Hall framing metrics across all 3 viewports
   const hallStations: Array<[string, number, number]> = [
-    ["Station 1", 0.562, STATION_ANCHOR_X.station1],
-    ["Station 2", 0.646, STATION_ANCHOR_X.station2],
-    ["Station 3", 0.714, STATION_ANCHOR_X.station3],
-    ["Station 4", 0.798, STATION_ANCHOR_X.station4],
+    ["Station 1", 0.692, STATION_ANCHOR_X.station1],
+    ["Station 2", 0.75, STATION_ANCHOR_X.station2],
+    ["Station 3", 0.808, STATION_ANCHOR_X.station3],
   ];
 
   for (const vp of QA_VIEWPORTS) {
@@ -875,7 +876,7 @@ export function runProjectedDiagnostics(
       const activeFillPct = ((spRight.x - spLeft.x) / vp.width) * 100;
 
       let nextEdgePeekPct: number | null = null;
-      if (label !== "Station 4") {
+      if (label !== "Station 3") {
         const nextNearEdge = projectWorldPoint(
           new THREE.Vector3(
             anchorX + HALL_STATION_PITCH - HALL_SPECIMEN_WIDTH * 0.5,
@@ -927,9 +928,9 @@ export function evaluateDoorLeafClearance(
   },
 ): DoorClearanceReport {
   let minDist = Infinity;
-  let worstP = 0.41;
+  let worstP = 0.54;
 
-  for (let p = 0.41; p <= 0.8241; p += 0.005) {
+  for (let p = 0.54; p <= 0.8901; p += 0.005) {
     const { pos, doorAngle } = evalCameraWithDoorAtProgress(Math.min(1, p));
     const ax = DOOR_HINGE_X;
     const az = JOB_DOOR_Z;
@@ -956,5 +957,182 @@ export function evaluateDoorLeafClearance(
     minCameraToLeafDistance: minDist,
     passed: minDist >= 1.2,
     worstProgress: worstP,
+  };
+}
+
+export interface HallWindowCheckReport {
+  violations: number;
+  maxStationActiveWidthPct: number;
+  maxNextPeekPct: number;
+  maxPrevRightPct: number;
+  details: string[];
+}
+
+/**
+ * Samples p = 0.660..1.000 in 0.005 steps across 1440x900, 1920x1080, 390x844
+ * verifying zero specimen intersection with active DOM text boxes (+16px stations / +24px stats).
+ */
+export function runHallLayoutDiagnostics(
+  evalFrame: (
+    p: number,
+    outPos: THREE.Vector3,
+    outLook: THREE.Vector3,
+  ) => {
+    hall01: number;
+    hall02: number;
+    hall03: number;
+    facts: number;
+  },
+): HallWindowCheckReport {
+  const details: string[] = [];
+  let violations = 0;
+  let maxActiveW = 0;
+  let maxNextPeek = -Infinity;
+  let maxPrevRight = -Infinity;
+
+  const pos = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  const anchors = [
+    STATION_ANCHOR_X.station1,
+    STATION_ANCHOR_X.station2,
+    STATION_ANCHOR_X.station3,
+  ];
+  const plateauPs = [0.692, 0.75, 0.808];
+
+  for (const vp of QA_VIEWPORTS) {
+    const cam = new THREE.PerspectiveCamera(
+      DESKTOP_FOV,
+      vp.width / vp.height,
+      0.1,
+      80,
+    );
+    const isDesktop = vp.width >= vp.height;
+
+    const stTextBox: ProjectedRect = isDesktop
+      ? {
+          l: 0,
+          r: 0.44 * vp.width + 16,
+          t: vp.navHeight + 8,
+          b: vp.height,
+          capPx: 0,
+        }
+      : {
+          l: 0,
+          r: vp.width,
+          t: vp.navHeight,
+          b: 0.34 * vp.height + 16,
+          capPx: 0,
+        };
+
+    const statsBox: ProjectedRect = {
+      l: Math.max(0, vp.width * 0.06 - 24),
+      r: Math.min(vp.width, vp.width * 0.94 + 24),
+      t: Math.max(0, vp.navHeight + 16 - 24),
+      b: Math.min(vp.height, vp.height * 0.9 + 24),
+      capPx: 0,
+    };
+
+    const projectSpec = (worldX: number, halfW: number, camX: number) => {
+      const exitShift = -Math.max(0, camX - worldX) * 1.45;
+      const cx = worldX + exitShift;
+      const lPt = projectWorldPoint(
+        new THREE.Vector3(cx - halfW, 0, HALL_WALL_Z + 0.08),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      const rPt = projectWorldPoint(
+        new THREE.Vector3(cx + halfW, 0, HALL_WALL_Z + 0.08),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      const tPt = projectWorldPoint(
+        new THREE.Vector3(cx, 1.05, HALL_WALL_Z + 0.08),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      const bPt = projectWorldPoint(
+        new THREE.Vector3(cx, -1.05, HALL_WALL_Z + 0.08),
+        cam,
+        vp.width,
+        vp.height,
+      );
+      return {
+        l: Math.min(lPt.x, rPt.x),
+        r: Math.max(lPt.x, rPt.x),
+        t: Math.min(tPt.y, bPt.y),
+        b: Math.max(tPt.y, bPt.y),
+        capPx: 0,
+      };
+    };
+
+    for (let step = 0; step <= 68; step++) {
+      const p = Number((0.66 + step * 0.005).toFixed(3));
+      const opac = evalFrame(p, pos, look);
+      applyCameraProjectionOffset(
+        cam,
+        vp.width,
+        vp.height,
+        vp.navHeight,
+        pos,
+        look,
+        p,
+      );
+
+      if (p < 0.895) {
+        const boxes = anchors.map((ax) =>
+          projectSpec(ax, HALL_SPECIMEN_WIDTH * 0.5, cam.position.x),
+        );
+        const plateauIdx = plateauPs.findIndex((pp) => Math.abs(p - pp) < 0.003);
+        if (plateauIdx >= 0 && isDesktop) {
+          const active = boxes[plateauIdx];
+          const wPct = ((active.r - active.l) / vp.width) * 100;
+          maxActiveW = Math.max(maxActiveW, wPct);
+          if (plateauIdx > 0) {
+            const prevR = (boxes[plateauIdx - 1].r / vp.width) * 100;
+            maxPrevRight = Math.max(maxPrevRight, prevR);
+          }
+          if (plateauIdx < 2) {
+            const peek = ((vp.width - boxes[plateauIdx + 1].l) / vp.width) * 100;
+            maxNextPeek = Math.max(maxNextPeek, peek);
+          }
+        }
+
+        const activeStationOps = [opac.hall01, opac.hall02, opac.hall03];
+        activeStationOps.forEach((op, stIdx) => {
+          if (op > 0.01) {
+            boxes.forEach((bx, specIdx) => {
+              if (rectsOverlapWithGap(bx, stTextBox, 0)) {
+                violations += 1;
+                details.push(
+                  `${vp.label} p=${p} station ${stIdx + 1} text active: specimen ${specIdx + 1} overlaps text box`,
+                );
+              }
+            });
+          }
+        });
+
+        if (opac.facts > 0.01) {
+          boxes.forEach((bx, idx) => {
+            if (rectsOverlapWithGap(bx, statsBox, 0)) {
+              violations += 1;
+              details.push(
+                `${vp.label} p=${p} specimen ${idx + 1} intersects stats box +24px`,
+              );
+            }
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    violations,
+    maxStationActiveWidthPct: maxActiveW,
+    maxNextPeekPct: maxNextPeek,
+    maxPrevRightPct: maxPrevRight,
+    details,
   };
 }

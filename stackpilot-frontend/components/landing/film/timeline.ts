@@ -68,6 +68,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
   const uSt4 = waypointMap.station4.u;
   const uCtaDusk = waypointMap.ctaDusk.u;
 
+  const creepHalf = 0.0052;
   const cameraSegments: Array<{
     fromP: number;
     toP: number;
@@ -75,48 +76,48 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     toU: number;
     ease: string;
   }> = [
-    { fromP: 0.0, toP: 0.02, fromU: u0, toU: uHeroEnd, ease: "none" },
-    { fromP: 0.02, toP: 0.085, fromU: uHeroEnd, toU: uLift, ease: "none" },
-    { fromP: 0.085, toP: 0.152, fromU: uLift, toU: uLiftEnd, ease: "none" },
-    { fromP: 0.152, toP: 0.205, fromU: uLiftEnd, toU: uScore, ease: "none" },
-    { fromP: 0.205, toP: 0.258, fromU: uScore, toU: uScoreEnd, ease: "none" },
-    { fromP: 0.258, toP: 0.327, fromU: uScoreEnd, toU: uMatch, ease: "none" },
-    { fromP: 0.327, toP: 0.41, fromU: uMatch, toU: uDoorApp, ease: "none" },
-    { fromP: 0.41, toP: 0.459, fromU: uDoorApp, toU: uDwellStart, ease: "none" },
+    { fromP: 0.0, toP: 0.025, fromU: u0, toU: uHeroEnd, ease: "none" },
+    { fromP: 0.025, toP: 0.11, fromU: uHeroEnd, toU: uLift, ease: "none" },
+    { fromP: 0.11, toP: 0.205, fromU: uLift, toU: uLiftEnd, ease: "none" },
+    { fromP: 0.205, toP: 0.275, fromU: uLiftEnd, toU: uScore, ease: "none" },
+    { fromP: 0.275, toP: 0.34, fromU: uScore, toU: uScoreEnd, ease: "none" },
+    { fromP: 0.34, toP: 0.42, fromU: uScoreEnd, toU: uMatch, ease: "none" },
+    { fromP: 0.42, toP: 0.54, fromU: uMatch, toU: uDoorApp, ease: "none" },
+    { fromP: 0.54, toP: 0.605, fromU: uDoorApp, toU: uDwellStart, ease: "none" },
     {
-      fromP: 0.459,
-      toP: 0.4712,
+      fromP: 0.605,
+      toP: 0.62,
       fromU: uDwellStart,
       toU: uThreshold,
       ease: "power1.out",
     },
     {
-      fromP: 0.4712,
-      toP: 0.483,
+      fromP: 0.62,
+      toP: 0.635,
       fromU: uThreshold,
       toU: uDwellEnd,
       ease: "power1.in",
     },
-    { fromP: 0.483, toP: 0.513, fromU: uDwellEnd, toU: uHallEntry, ease: "none" },
-    { fromP: 0.513, toP: 0.538, fromU: uHallEntry, toU: uSt1, ease: "power1.out" },
-    // Explicit plateau hold at Station 1 (0.538 - 0.588, width 0.050)
-    { fromP: 0.538, toP: 0.588, fromU: uSt1, toU: uSt1, ease: "none" },
+    { fromP: 0.635, toP: 0.66, fromU: uDwellEnd, toU: uHallEntry, ease: "none" },
+    { fromP: 0.66, toP: 0.676, fromU: uHallEntry, toU: uSt1 - creepHalf, ease: "power1.out" },
+    // Slow-creep plateau at Station 1 (speed >= 8% cruise; anchor at 0.692)
+    { fromP: 0.676, toP: 0.708, fromU: uSt1 - creepHalf, toU: uSt1 + creepHalf, ease: "none" },
     // Truck 1 -> 2
-    { fromP: 0.588, toP: 0.618, fromU: uSt1, toU: uSt2, ease: "power1.inOut" },
-    // Explicit plateau hold at Station 2 (0.618 - 0.668, width 0.050)
-    { fromP: 0.618, toP: 0.668, fromU: uSt2, toU: uSt2, ease: "none" },
+    { fromP: 0.708, toP: 0.734, fromU: uSt1 + creepHalf, toU: uSt2 - creepHalf, ease: "power1.inOut" },
+    // Slow-creep plateau at Station 2 (anchor at 0.750)
+    { fromP: 0.734, toP: 0.766, fromU: uSt2 - creepHalf, toU: uSt2 + creepHalf, ease: "none" },
     // Truck 2 -> 3
-    { fromP: 0.668, toP: 0.696, fromU: uSt2, toU: uSt3, ease: "power1.inOut" },
-    // Explicit plateau hold at Station 3 (0.696 - 0.746, width 0.050)
-    { fromP: 0.696, toP: 0.746, fromU: uSt3, toU: uSt3, ease: "none" },
-    // Truck 3 -> Bay 4 Facts past 4th hairline
-    { fromP: 0.746, toP: 0.772, fromU: uSt3, toU: uSt4, ease: "power1.inOut" },
-    // Explicit plateau hold at Bay 4 Facts (0.772 - 0.824, width 0.052)
-    { fromP: 0.772, toP: 0.824, fromU: uSt4, toU: uSt4, ease: "none" },
-    // Dusk C1 arc pull-back + climb out of Hall into dark sky (0.824 - 0.870)
-    { fromP: 0.824, toP: 0.87, fromU: uSt4, toU: uCtaDusk, ease: "power1.inOut" },
-    // Explicit plateau hold at S7 CTA (0.870 - 0.924, width 0.054) & S8 End Card (0.940 - 1.000, width 0.060)
-    { fromP: 0.87, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
+    { fromP: 0.766, toP: 0.792, fromU: uSt2 + creepHalf, toU: uSt3 - creepHalf, ease: "power1.inOut" },
+    // Slow-creep plateau at Station 3 (anchor at 0.808)
+    { fromP: 0.792, toP: 0.824, fromU: uSt3 - creepHalf, toU: uSt3 + creepHalf, ease: "none" },
+    // Truck 3 -> Stats Bay 4 (Accelerate glides off left)
+    { fromP: 0.824, toP: 0.85, fromU: uSt3 + creepHalf, toU: uSt4 - creepHalf, ease: "power1.inOut" },
+    // Slow-creep plateau at Bay 4 Stats (anchor at 0.868)
+    { fromP: 0.85, toP: 0.886, fromU: uSt4 - creepHalf, toU: uSt4 + creepHalf, ease: "none" },
+    // Dusk C1 arc pull-back + climb out of Hall into dark sky
+    { fromP: 0.886, toP: 0.914, fromU: uSt4 + creepHalf, toU: uCtaDusk, ease: "power1.inOut" },
+    // S7 CTA plateau (0.914..0.942) & S8 End Card plateau (0.942..1.000)
+    { fromP: 0.914, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
   ];
 
   cameraSegments.forEach((seg) => {
@@ -133,255 +134,267 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     );
   });
 
-  // Scroll cue disappears cleanly by p = 0.016
+  // Scroll cue fades cleanly by p = 0.02
   tl.fromTo(
     state,
     { scrollCueOpacity: 1 },
     {
       scrollCueOpacity: 0,
-      duration: 0.016,
+      duration: 0.02,
       ease: "none",
       immediateRender: false,
     },
     0.0,
   );
 
-  // S0 Hero starts lifting/fading early (0.003 -> 0.025)
+  // S0 Hero starts lifting/fading early (0.004 -> 0.032)
   tl.fromTo(
     state,
     { heroOverlayOpacity: 1 },
     {
       heroOverlayOpacity: 0,
-      duration: 0.022,
+      duration: 0.028,
       ease: "power1.inOut",
       immediateRender: false,
     },
-    0.003,
+    0.004,
   );
 
-  // Scan line & word lift (0.020 -> 0.152)
+  // Scan line & word lift (0.025 -> 0.205, keeping all lifted words visible across 0.10, 0.13, 0.16, 0.20)
   tl.fromTo(
     state,
     { scanProgress: 0 },
-    { scanProgress: 1, duration: 0.132, ease: "none", immediateRender: false },
-    0.02,
+    { scanProgress: 1, duration: 0.175, ease: "none", immediateRender: false },
+    0.025,
   );
   tl.fromTo(
     state,
     { wordLiftProgress: 0 },
     {
       wordLiftProgress: 1,
-      duration: 0.13,
+      duration: 0.17,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.022,
+    0.028,
   );
 
-  // S1 -> S2 Score (words fly into 6 columns & condense by 0.258)
+  // S1 -> S2 Score (words fly 0.205..0.315 and condense 0.235..0.335)
   tl.fromTo(
     state,
     { sheetOpacity: 1 },
     {
       sheetOpacity: 0,
-      duration: 0.056,
+      duration: 0.075,
       ease: "power1.inOut",
       immediateRender: false,
     },
-    0.156,
+    0.208,
   );
   tl.fromTo(
     state,
     { wordFlyProgress: 0 },
     {
       wordFlyProgress: 1,
-      duration: 0.084,
+      duration: 0.11,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.152,
+    0.205,
   );
   tl.fromTo(
     state,
     { blockCondense: 0 },
     {
       blockCondense: 1,
-      duration: 0.074,
+      duration: 0.095,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.178,
+    0.235,
   );
 
-  // S3 Match (reading rays gone before 0.41; stack docks onto Door before 0.410)
+  // S3 Match (rays gone by 0.50, stack docks into Door ticks by 0.525)
   tl.fromTo(
     state,
     { railProgress: 0 },
     {
       railProgress: 1,
-      duration: 0.106,
+      duration: 0.135,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.258,
+    0.34,
   );
   tl.fromTo(
     state,
     { rayProgress: 0 },
     {
       rayProgress: 1,
-      duration: 0.064,
+      duration: 0.08,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.278,
+    0.365,
   );
   tl.fromTo(
     state,
     { rayProgress: 1 },
     {
       rayProgress: 0,
-      duration: 0.046,
+      duration: 0.055,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.346,
+    0.445,
   );
   tl.fromTo(
     state,
     { jobReadProgress: 0 },
     {
       jobReadProgress: 1,
-      duration: 0.084,
+      duration: 0.105,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.292,
+    0.385,
   );
   tl.fromTo(
     state,
     { stackDockProgress: 0 },
     {
       stackDockProgress: 1,
-      duration: 0.044,
+      duration: 0.05,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.365,
+    0.475,
   );
 
-  // S4 Door & Linear Exposure Adaptation (peaks ~2.0 at 0.468, settles 1.000 at 0.502)
+  // S4 Door (0° at 0.50, 0.4° reversible latch settle at 0.500..0.506, full +1.75 rad at 0.600)
+  const LATCH_SETTLE_RAD = (0.4 * Math.PI) / 180;
   tl.fromTo(
     state,
     { doorAngle: 0 },
     {
+      doorAngle: LATCH_SETTLE_RAD,
+      duration: 0.006,
+      ease: "power2.in",
+      immediateRender: false,
+    },
+    0.5,
+  );
+  tl.fromTo(
+    state,
+    { doorAngle: LATCH_SETTLE_RAD },
+    {
       doorAngle: 1.75,
-      duration: 0.065,
+      duration: 0.09,
       ease: "power2.inOut",
       immediateRender: false,
     },
-    0.384,
+    0.506,
   );
   tl.fromTo(
     state,
     { voidDustOpacity: 1 },
     {
       voidDustOpacity: 0,
-      duration: 0.043,
+      duration: 0.055,
       ease: "none",
       immediateRender: false,
     },
-    0.425,
+    0.56,
   );
   tl.fromTo(
     state,
     { hallMoteOpacity: 0 },
     {
       hallMoteOpacity: 1,
-      duration: 0.034,
+      duration: 0.045,
       ease: "none",
       immediateRender: false,
     },
-    0.468,
+    0.615,
   );
   tl.fromTo(
     state,
     { hallMoteOpacity: 1 },
     {
       hallMoteOpacity: 0,
-      duration: 0.026,
+      duration: 0.024,
       ease: "none",
       immediateRender: false,
     },
-    0.824,
+    0.888,
   );
   tl.fromTo(
     state,
     { duskDustOpacity: 0 },
     {
       duskDustOpacity: 1,
-      duration: 0.028,
+      duration: 0.02,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.84,
+    0.896,
   );
   tl.fromTo(
     state,
     { duskDustOpacity: 1 },
     {
       duskDustOpacity: 0,
-      duration: 0.02,
+      duration: 0.014,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.916,
+    0.938,
   );
 
-  // Exposure: S4 threshold adaptation (1 -> 2 -> 1) then gentle S7 dusk dip (1 -> 0.72 -> 1)
+  // Exposure: S4 threshold adaptation (1 -> 2 -> 1 settled exact 1.000 at 0.66) then Dusk dip (1 -> 0.72 -> 1 at 0.916)
   tl.fromTo(
     state,
     { exposure: 1 },
     {
       exposure: 2.0,
-      duration: 0.058,
+      duration: 0.076,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.41,
+    0.54,
   );
   tl.fromTo(
     state,
     { exposure: 2.0 },
     {
       exposure: 1.0,
-      duration: 0.034,
+      duration: 0.042,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.468,
+    0.616,
   );
   tl.fromTo(
     state,
     { exposure: 1.0 },
     {
       exposure: 0.72,
-      duration: 0.022,
+      duration: 0.014,
       ease: "power1.inOut",
       immediateRender: false,
     },
-    0.824,
+    0.888,
   );
   tl.fromTo(
     state,
     { exposure: 0.72 },
     {
       exposure: 1.0,
-      duration: 0.022,
+      duration: 0.014,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.846,
+    0.902,
   );
 
   // Background warmth: Void (0) -> Door warmth (0.5) -> Hall Cream (1) -> Dusk Void (0)
@@ -390,79 +403,79 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { bgWarmth: 0 },
     {
       bgWarmth: 0.5,
-      duration: 0.058,
+      duration: 0.076,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.41,
+    0.54,
   );
   tl.fromTo(
     state,
     { bgWarmth: 0.5 },
     {
       bgWarmth: 1.0,
-      duration: 0.034,
+      duration: 0.042,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.468,
+    0.616,
   );
   tl.fromTo(
     state,
     { bgWarmth: 1.0 },
     {
       bgWarmth: 0.5,
-      duration: 0.022,
+      duration: 0.014,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.824,
+    0.888,
   );
   tl.fromTo(
     state,
     { bgWarmth: 0.5 },
     {
       bgWarmth: 0.0,
-      duration: 0.022,
+      duration: 0.014,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.846,
+    0.902,
   );
 
-  // S7 Blank "Your resume" Return Sheet (fades in during late dusk, settles right 58%, fades out before S8)
+  // S7 Return Sheet ("Your resume")
   tl.fromTo(
     state,
     { returnSheetOpacity: 0 },
     {
       returnSheetOpacity: 1,
-      duration: 0.024,
+      duration: 0.016,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.844,
+    0.9,
   );
   tl.fromTo(
     state,
     { returnSheetOpacity: 1 },
     {
       returnSheetOpacity: 0,
-      duration: 0.02,
+      duration: 0.014,
       ease: "power2.in",
       immediateRender: false,
     },
-    0.916,
+    0.938,
   );
   tl.fromTo(
     state,
     { returnSheetFloat: 0 },
     {
       returnSheetFloat: 1,
-      duration: 0.092,
+      duration: 0.052,
       ease: "none",
       immediateRender: false,
     },
-    0.844,
+    0.9,
   );
 
   // Chapter overlays S1-S3
@@ -471,22 +484,22 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { chapter01Opacity: 0 },
     {
       chapter01Opacity: 1,
-      duration: 0.014,
+      duration: 0.017,
       ease: "none",
       immediateRender: false,
     },
-    0.02,
+    0.025,
   );
   tl.fromTo(
     state,
     { chapter01Opacity: 1 },
     {
       chapter01Opacity: 0,
-      duration: 0.015,
+      duration: 0.018,
       ease: "none",
       immediateRender: false,
     },
-    0.134,
+    0.175,
   );
 
   tl.fromTo(
@@ -494,22 +507,22 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { chapter02Opacity: 0 },
     {
       chapter02Opacity: 1,
-      duration: 0.018,
+      duration: 0.022,
       ease: "none",
       immediateRender: false,
     },
-    0.15,
+    0.198,
   );
   tl.fromTo(
     state,
     { chapter02Opacity: 1 },
     {
       chapter02Opacity: 0,
-      duration: 0.018,
+      duration: 0.022,
       ease: "none",
       immediateRender: false,
     },
-    0.246,
+    0.325,
   );
 
   tl.fromTo(
@@ -517,11 +530,11 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { chapter03Opacity: 0 },
     {
       chapter03Opacity: 1,
-      duration: 0.02,
+      duration: 0.025,
       ease: "none",
       immediateRender: false,
     },
-    0.27,
+    0.36,
   );
   tl.fromTo(
     state,
@@ -532,31 +545,31 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "none",
       immediateRender: false,
     },
-    0.408,
+    0.538,
   );
 
-  // Hall Stations 1-3 & Bay 4 Facts & S7 CTA & S8 End Card overlays
+  // Geometry-verified Hall text windows (0.015 fades, strictly clear of text box +16px)
   tl.fromTo(
     state,
     { hall01Opacity: 0 },
     {
       hall01Opacity: 1,
-      duration: 0.024,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.514,
+    0.66,
   );
   tl.fromTo(
     state,
     { hall01Opacity: 1 },
     {
       hall01Opacity: 0,
-      duration: 0.02,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.588,
+    0.695,
   );
 
   tl.fromTo(
@@ -564,22 +577,22 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { hall02Opacity: 0 },
     {
       hall02Opacity: 1,
-      duration: 0.02,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.598,
+    0.725,
   );
   tl.fromTo(
     state,
     { hall02Opacity: 1 },
     {
       hall02Opacity: 0,
-      duration: 0.018,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.668,
+    0.753,
   );
 
   tl.fromTo(
@@ -587,151 +600,151 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { hall03Opacity: 0 },
     {
       hall03Opacity: 1,
-      duration: 0.02,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.676,
+    0.785,
   );
   tl.fromTo(
     state,
     { hall03Opacity: 1 },
     {
       hall03Opacity: 0,
-      duration: 0.018,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.746,
+    0.811,
   );
 
-  // S6 Facts Bay 4 overlay (1.0 across plateau [0.772..0.822], fades cleanly by 0.836)
+  // S6 Facts Bay 4 overlay (Accelerate specimen completely offscreen left by 0.844)
   tl.fromTo(
     state,
     { factsOverlayOpacity: 0 },
     {
       factsOverlayOpacity: 1,
-      duration: 0.02,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.752,
+    0.846,
   );
   tl.fromTo(
     state,
     { factsOverlayOpacity: 1 },
     {
       factsOverlayOpacity: 0,
-      duration: 0.014,
+      duration: 0.015,
       ease: "none",
       immediateRender: false,
     },
-    0.822,
+    0.875,
   );
 
-  // S7 CTA overlay fades in ONLY AFTER dusk settles at 0.868 (0.868 -> 0.880), holds across plateau, fades before S8
+  // S7 CTA fades in AFTER dusk settles at 0.916
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 0 },
     {
       ctaOverlayOpacity: 1,
-      duration: 0.012,
+      duration: 0.01,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.868,
+    0.916,
   );
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 1 },
     {
       ctaOverlayOpacity: 0,
-      duration: 0.012,
+      duration: 0.01,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.916,
+    0.938,
   );
 
-  // S8 End Card / Footer fades in 0.926 -> 0.940 and holds final plateau [0.940 .. 1.000] (width 0.060)
+  // S8 End Card Footer [0.952 .. 1.000]
   tl.fromTo(
     state,
     { endCardOpacity: 0 },
     {
       endCardOpacity: 1,
-      duration: 0.014,
+      duration: 0.01,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.926,
+    0.946,
   );
   tl.fromTo(
     state,
     { endCardProgress: 0 },
     {
       endCardProgress: 1,
-      duration: 0.06,
+      duration: 0.048,
       ease: "none",
       immediateRender: false,
     },
-    0.926,
+    0.946,
   );
 
-  // Continuous active specimen progress inside S5 & S6 so scroll stays responsive
+  // Station draw-on progress (completes before/inside plateau hold!)
   tl.fromTo(
     state,
     { station1Progress: 0 },
     {
       station1Progress: 1,
-      duration: 0.072,
+      duration: 0.036,
       ease: "none",
       immediateRender: false,
     },
-    0.52,
+    0.66,
   );
   tl.fromTo(
     state,
     { station2Progress: 0 },
     {
       station2Progress: 1,
-      duration: 0.072,
+      duration: 0.036,
       ease: "none",
       immediateRender: false,
     },
-    0.6,
+    0.72,
   );
   tl.fromTo(
     state,
     { station3Progress: 0 },
     {
       station3Progress: 1,
-      duration: 0.07,
+      duration: 0.036,
       ease: "none",
       immediateRender: false,
     },
-    0.678,
+    0.778,
   );
   tl.fromTo(
     state,
     { factsProgress: 0 },
     {
       factsProgress: 1,
-      duration: 0.074,
+      duration: 0.038,
       ease: "none",
       immediateRender: false,
     },
-    0.748,
+    0.848,
   );
   tl.fromTo(
     state,
     { factsCountProgress: 0 },
     {
       factsCountProgress: 1,
-      duration: 0.066,
-      ease: "power2.out",
+      duration: 0.036,
+      ease: "none",
       immediateRender: false,
     },
-    0.748,
+    0.85,
   );
 
   const applyProgress = (p: number) => {
@@ -791,11 +804,11 @@ export function runReversibilityCheck(maxProgress = 1): ReversibilityReport {
   const checkpoints =
     maxProgress >= 0.85
       ? [
-          0.0, 0.02, 0.085, 0.152, 0.258, 0.395, 0.41, 0.45, 0.464, 0.4712,
-          0.502, 0.513, 0.562, 0.646, 0.714, 0.746, 0.798, 0.824, 0.85, 0.856,
-          0.868, 0.896, 0.92, 0.924, 0.94, 0.97, 1.0,
+          0.0, 0.025, 0.1, 0.13, 0.16, 0.2, 0.205, 0.34, 0.5, 0.54, 0.56, 0.58,
+          0.6, 0.61, 0.62, 0.66, 0.692, 0.75, 0.808, 0.838, 0.85, 0.868, 0.892,
+          0.908, 0.928, 0.942, 0.97, 1.0,
         ]
-      : [0.0, 0.02, 0.085, 0.152, 0.205, 0.258];
+      : [0.0, 0.025, 0.1, 0.16, 0.205, 0.275, 0.34];
 
   const uniquePoints = Array.from(
     new Set([...evenlySpaced, ...checkpoints]),

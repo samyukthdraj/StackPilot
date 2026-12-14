@@ -109,14 +109,14 @@ export function createSeededRng(seed: number): () => number {
 }
 
 export function getShotIdForProgress(p: number): ShotId {
-  if (p < 0.02) return "S0_HERO";
-  if (p < 0.152) return "S1_LIFT";
-  if (p < 0.258) return "S2_SCORE";
-  if (p < 0.41) return "S3_MATCH";
-  if (p < 0.513) return "S4_DOOR";
-  if (p < 0.746) return "S5_HALL";
-  if (p < 0.824) return "S6_FACTS";
-  if (p < 0.924) return "S7_DUSK_CTA";
+  if (p < 0.025) return "S0_HERO";
+  if (p < 0.205) return "S1_LIFT";
+  if (p < 0.34) return "S2_SCORE";
+  if (p < 0.5) return "S3_MATCH";
+  if (p < 0.66) return "S4_DOOR";
+  if (p < 0.838) return "S5_HALL";
+  if (p < 0.892) return "S6_FACTS";
+  if (p < 0.942) return "S7_DUSK_CTA";
   return "S8_END_CARD";
 }
 

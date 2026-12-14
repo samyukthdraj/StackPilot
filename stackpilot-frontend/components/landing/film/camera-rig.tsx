@@ -21,6 +21,52 @@ interface CameraRigProps {
   navHeightPx: number;
 }
 
+function computeBellEnvelope(
+  p: number,
+  rampInStart: number,
+  flatStart: number,
+  flatEnd: number,
+  rampOutEnd: number,
+): number {
+  if (p <= rampInStart || p >= rampOutEnd) return 0;
+  if (p < flatStart) {
+    return THREE.MathUtils.smoothstep(p, rampInStart, flatStart);
+  }
+  if (p <= flatEnd) return 1;
+  return 1 - THREE.MathUtils.smoothstep(p, flatEnd, rampOutEnd);
+}
+
+const HALL_PLATEAUS: ReadonlyArray<readonly [number, number]> = [
+  [0.676, 0.708],
+  [0.734, 0.766],
+  [0.792, 0.824],
+  [0.85, 0.886],
+];
+
+export function evaluatePlateauCreep(p: number): {
+  zDelta: number;
+  yawRad: number;
+} {
+  for (const [pStart, pEnd] of HALL_PLATEAUS) {
+    const pad = 0.008;
+    if (p >= pStart - pad && p <= pEnd + pad) {
+      const w = computeBellEnvelope(
+        p,
+        pStart - pad,
+        pStart + 0.003,
+        pEnd - 0.003,
+        pEnd + pad,
+      );
+      const tau = THREE.MathUtils.clamp((p - pStart) / (pEnd - pStart), 0, 1);
+      return {
+        zDelta: -0.35 * tau * w,
+        yawRad: THREE.MathUtils.degToRad((tau - 0.5) * 1.2) * w,
+      };
+    }
+  }
+  return { zDelta: 0, yawRad: 0 };
+}
+
 export function CameraRig({
   stateRef,
   tier,
@@ -61,6 +107,10 @@ export function CameraRig({
     const u = THREE.MathUtils.clamp(state.cameraU, 0, 1);
     curvePath.getPointAt(u, _pos);
     evaluateLookAt(u, _look);
+
+    const creep = evaluatePlateauCreep(state.progress);
+    _pos.z += creep.zDelta;
+    _look.x += Math.tan(creep.yawRad) * 4.8;
 
     const parallaxWeight =
       tier !== "LOW" && !prefersReducedMotion && state.progress < 0.36

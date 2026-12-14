@@ -9,9 +9,9 @@ export const PALETTE = {
   missingRed: "#d4533b",
 } as const;
 
-export const FULL_FILM_TRAVEL_SVH = 1000;
-export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH; // 1100svh
-export const M1_MAX_PROGRESS = 0.258;
+export const FULL_FILM_TRAVEL_SVH = 1100;
+export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH; // 1200svh
+export const M1_MAX_PROGRESS = 0.34;
 export const M1_WRAPPER_HEIGHT_SVH = Math.round(
   100 + FULL_FILM_TRAVEL_SVH * M1_MAX_PROGRESS,
 );
@@ -20,16 +20,16 @@ export const M1_WRAPPER_HEIGHT_SVH = Math.round(
 export const FILM_DAMP_LAMBDA = 14;
 
 /** Scroll progress where transparent dark navbar flips to cream (S4 door threshold). */
-export const NAV_FLIP_PROGRESS = 0.464;
+export const NAV_FLIP_PROGRESS = 0.61;
 
 /** Scroll progress where cream navbar flips back to transparent dark (S7 dusk settle). */
-export const NAV_UNFLIP_PROGRESS = 0.856;
+export const NAV_UNFLIP_PROGRESS = 0.908;
 
 export const FILM_ANCHOR_PROGRESS = {
-  howItWorks: 0.085,
-  features: 0.562,
-  facts: 0.798,
-  getStarted: 0.896,
+  howItWorks: 0.11,
+  features: 0.692,
+  facts: 0.868,
+  getStarted: 0.928,
 } as const;
 
 export const PLAYFAIR_REGULAR_WOFF =
@@ -188,7 +188,7 @@ export const DOOR_HINGE_X = JOB_WALL_CENTER_X - DOOR_WIDTH * 0.5; // 10.7
 
 export const HALL_WALL_Z = -17.2;
 export const HALL_CAMERA_Z = -12.4;
-export const HALL_STATION_PITCH = 3.85;
+export const HALL_STATION_PITCH = 3.35;
 export const HALL_SPECIMEN_WIDTH = 2.85;
 export const STATION_ANCHOR_X = {
   station1: 15.0,
@@ -198,7 +198,7 @@ export const STATION_ANCHOR_X = {
 } as const;
 
 export const RETURN_SHEET_CENTER: readonly [number, number, number] = [
-  39.5, 9.2, -10.2,
+  38.0, 9.2, -10.2,
 ];
 export const CTA_CAMERA_Z = -3.25;
 

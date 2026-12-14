@@ -315,14 +315,65 @@ export function WordsMatterFilm({
       if (scrollCue) {
         scrollCue.style.opacity = String(s.scrollCueOpacity);
       }
+      const applyMaskPanel = (
+        el: HTMLDivElement | null,
+        winStart: number,
+        winEnd: number,
+        panelOpacity: number,
+      ) => {
+        if (!el) return;
+        el.style.opacity = String(panelOpacity);
+        const span = Math.max(0.001, winEnd - winStart);
+        const u = Math.min(1, Math.max(0, (s.progress - winStart) / span));
+        const driftX = (0.5 - u) * 44; // bounded [-22px, +22px] counter-drift
+        const numEntRaw = Math.min(1, u / 0.28);
+        const numEnt = 1 - Math.pow(1 - numEntRaw, 3);
+        const numSlideX = (1 - numEnt) * 48;
+        el.style.setProperty("--station-drift-x", `${driftX.toFixed(2)}px`);
+        el.style.setProperty("--num-slide-x", `${numSlideX.toFixed(2)}px`);
+        const lines = el.querySelectorAll<HTMLElement>(".film-line-inner");
+        for (let i = 0; i < lines.length; i++) {
+          const lineEl = lines[i];
+          const lineStart = i * 0.06;
+          const t = Math.min(1, Math.max(0, (u - lineStart) / 0.13));
+          const eased = 1 - Math.pow(1 - t, 3);
+          lineEl.style.transform = `translate3d(0, ${((1 - eased) * 105).toFixed(2)}%, 0)`;
+        }
+      };
+
       if (ch01) ch01.style.opacity = String(s.chapter01Opacity);
       if (ch02) ch02.style.opacity = String(s.chapter02Opacity);
       if (ch03) ch03.style.opacity = String(s.chapter03Opacity);
-      if (hall01) hall01.style.opacity = String(s.hall01Opacity);
-      if (hall02) hall02.style.opacity = String(s.hall02Opacity);
-      if (hall03) hall03.style.opacity = String(s.hall03Opacity);
+      applyMaskPanel(hall01, 0.66, 0.71, s.hall01Opacity);
+      applyMaskPanel(hall02, 0.725, 0.768, s.hall02Opacity);
+      applyMaskPanel(hall03, 0.785, 0.826, s.hall03Opacity);
       if (facts) {
         facts.style.opacity = String(s.factsOverlayOpacity);
+        const factsU = Math.min(
+          1,
+          Math.max(0, (s.progress - 0.846) / (0.89 - 0.846)),
+        );
+        const headLines = facts.querySelectorAll<HTMLElement>(
+          "[data-facts-mask]",
+        );
+        for (let i = 0; i < headLines.length; i++) {
+          const t = Math.min(1, Math.max(0, (factsU - i * 0.06) / 0.16));
+          const eased = 1 - Math.pow(1 - t, 3);
+          headLines[i].style.transform =
+            `translate3d(0, ${((1 - eased) * 105).toFixed(2)}%, 0)`;
+        }
+        const statNumLines =
+          facts.querySelectorAll<HTMLElement>("[data-facts-num]");
+        for (let i = 0; i < statNumLines.length; i++) {
+          const numStart = 0.844 + i * 0.004;
+          const t = Math.min(
+            1,
+            Math.max(0, (s.progress - numStart) / 0.014),
+          );
+          const eased = 1 - Math.pow(1 - t, 3);
+          statNumLines[i].style.transform =
+            `translate3d(0, ${((1 - eased) * 105).toFixed(2)}%, 0)`;
+        }
         syncFactsCount(s.factsCountProgress);
       }
       if (cta) {
@@ -617,13 +668,13 @@ export function WordsMatterFilm({
 
   const handleFocusCta = useCallback(() => {
     const p = smoothProgressRef.current;
-    if (p < 0.875 || p > 0.918) {
+    if (p < 0.916 || p > 0.942) {
       scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.0);
     }
   }, [scrollToFilmProgress]);
 
   const handleFocusEndCard = useCallback(() => {
-    if (smoothProgressRef.current < 0.938) {
+    if (smoothProgressRef.current < 0.946) {
       scrollToFilmProgress(0.97, 1.0);
     }
   }, [scrollToFilmProgress]);

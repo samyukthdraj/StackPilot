@@ -308,12 +308,30 @@ export function FilmOverlay({
         style={{ opacity: 0 }}
         aria-hidden="true"
       >
-        <span className="film-chapter-num">01</span>
-        <p className="film-chapter-eyebrow">OPTIMIZE</p>
-        <p className="film-chapter-title">Six-signal ATS breakdown</p>
+        <span className="film-chapter-num" data-station-num="1">
+          01
+        </span>
+        <p className="film-chapter-eyebrow">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="0">
+              OPTIMIZE
+            </span>
+          </span>
+        </p>
+        <p className="film-chapter-title">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="1">
+              Six-signal ATS breakdown
+            </span>
+          </span>
+        </p>
         <p className="film-chapter-body">
-          See deterministic scores across skills, projects, experience,
-          structure, keyword density, and action verbs with concrete edits.
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="2">
+              See deterministic scores across skills, projects, experience,
+              structure, keyword density, and action verbs with concrete edits.
+            </span>
+          </span>
         </p>
       </div>
 
@@ -324,12 +342,30 @@ export function FilmOverlay({
         style={{ opacity: 0 }}
         aria-hidden="true"
       >
-        <span className="film-chapter-num">02</span>
-        <p className="film-chapter-eyebrow">MATCH</p>
-        <p className="film-chapter-title">Ranked across real weights</p>
+        <span className="film-chapter-num" data-station-num="2">
+          02
+        </span>
+        <p className="film-chapter-eyebrow">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="0">
+              MATCH
+            </span>
+          </span>
+        </p>
+        <p className="film-chapter-title">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="1">
+              Ranked across real weights
+            </span>
+          </span>
+        </p>
         <p className="film-chapter-body">
-          Roles from indexed job feeds score against your profile: experience
-          50%, skills 30%, keywords 15%, and recency 5%.
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="2">
+              Roles from indexed job feeds score against your profile:
+              experience 50%, skills 30%, keywords 15%, and recency 5%.
+            </span>
+          </span>
         </p>
       </div>
 
@@ -340,12 +376,30 @@ export function FilmOverlay({
         style={{ opacity: 0 }}
         aria-hidden="true"
       >
-        <span className="film-chapter-num">03</span>
-        <p className="film-chapter-eyebrow">ACCELERATE</p>
-        <p className="film-chapter-title">Close gaps and track status</p>
+        <span className="film-chapter-num" data-station-num="3">
+          03
+        </span>
+        <p className="film-chapter-eyebrow">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="0">
+              ACCELERATE
+            </span>
+          </span>
+        </p>
+        <p className="film-chapter-title">
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="1">
+              Close gaps and track status
+            </span>
+          </span>
+        </p>
         <p className="film-chapter-body">
-          Spot missing skills immediately and organize applications cleanly
-          through Saved, Pending, and Applied statuses.
+          <span className="film-line-mask">
+            <span className="film-line-inner" data-line-idx="2">
+              Spot missing skills immediately and organize applications cleanly
+              through Saved, Pending, and Applied statuses.
+            </span>
+          </span>
         </p>
       </div>
 
@@ -359,10 +413,18 @@ export function FilmOverlay({
         <div className="film-facts-inner">
           <div className="film-facts-head">
             <p className="film-chapter-eyebrow film-facts-eyebrow">
-              04 — VERIFIED PLATFORM FACTS
+              <span className="film-line-mask">
+                <span className="film-line-inner" data-facts-mask="0">
+                  04 — VERIFIED PLATFORM FACTS
+                </span>
+              </span>
             </p>
             <h2 id="film-facts-heading" className="film-facts-heading">
-              By the numbers
+              <span className="film-line-mask">
+                <span className="film-line-inner" data-facts-mask="1">
+                  By the numbers
+                </span>
+              </span>
             </h2>
           </div>
 
@@ -372,7 +434,7 @@ export function FilmOverlay({
               return (
                 <div key={tile.id} className="film-fact-col">
                   <div
-                    className="film-fact-num-wrap"
+                    className="film-fact-num-wrap film-line-mask"
                     aria-label={`${finalDisplay} ${tile.label}`}
                   >
                     <span className="sr-only">{finalDisplay}</span>
@@ -380,7 +442,8 @@ export function FilmOverlay({
                       ref={(el) => {
                         factsNumRefs.current[idx] = el;
                       }}
-                      className="film-fact-num tabular-nums"
+                      className="film-fact-num tabular-nums film-line-inner"
+                      data-facts-num={idx}
                       aria-hidden="true"
                     >
                       {finalDisplay}

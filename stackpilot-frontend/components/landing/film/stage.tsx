@@ -237,8 +237,8 @@ function DemandBridge({
         if (
           onSheetBrightnessSample &&
           (stateRef.current.progress <= 0.08 ||
-            (stateRef.current.progress >= 0.87 &&
-              stateRef.current.progress <= 0.92))
+            (stateRef.current.progress >= 0.916 &&
+              stateRef.current.progress <= 0.942))
         ) {
           let bestLum = -1;
           let bestR = 0;
@@ -273,8 +273,8 @@ function DemandBridge({
 
         if (
           onHallSurfaceSample &&
-          stateRef.current.progress >= 0.51 &&
-          stateRef.current.progress <= 0.822
+          stateRef.current.progress >= 0.66 &&
+          stateRef.current.progress <= 0.888
         ) {
           glCtx.readPixels(
             Math.floor(dbW * 0.72),
