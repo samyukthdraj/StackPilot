@@ -24,9 +24,8 @@ const ScrollSoftPrompt = dynamic(
   () => import("./scroll-soft-prompt").then((mod) => mod.ScrollSoftPrompt),
   { ssr: false },
 );
-const WordsMatterFilm = dynamic(
-  () => import("./film").then((mod) => mod.WordsMatterFilm),
-  { ssr: false },
+const WordsMatterFilm = dynamic(() =>
+  import("./film").then((mod) => mod.WordsMatterFilm),
 );
 
 interface FilmFlags {
