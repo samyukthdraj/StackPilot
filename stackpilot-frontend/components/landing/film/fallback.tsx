@@ -1,6 +1,7 @@
 "use client";
 
 import { ATS_CATEGORIES } from "./constants";
+import { JOB_WALL_SHEETS } from "./job-wall-data";
 
 interface FilmFallbackProps {
   onSeeFeatures: () => void;
@@ -149,8 +150,9 @@ export function FilmFallback({
                 Your signal reads a wall of roles
               </h2>
               <p className="film-chapter-body">
-                Weighted resume columns dock into five Example listings, scoring
-                each fit by experience 50%, skills 30%, keywords 15%, and recency
+                Weighted resume columns dock into five Example listings (
+                {JOB_WALL_SHEETS.map((s) => `${s.matchPct}%`).join(" / ")}),
+                scoring experience 50%, skills 30%, keywords 15%, and recency
                 5%.
               </p>
             </div>
@@ -169,32 +171,72 @@ export function FilmFallback({
                 stroke="#f5c842"
                 strokeOpacity="0.22"
               />
-              <rect x="26" y="28" width="34" height="92" rx="3" fill="#211f1b" stroke="#5a5346" strokeWidth="1" />
-              <rect x="68" y="26" width="34" height="96" rx="3" fill="#2c2822" stroke="#6f6654" strokeWidth="1" />
-              <rect x="111" y="18" width="40" height="112" rx="3" fill="#f5f0e8" stroke="#f5c842" strokeWidth="2.5" />
-              <rect x="160" y="26" width="34" height="96" rx="3" fill="#2c2822" stroke="#6f6654" strokeWidth="1" />
-              <rect x="202" y="28" width="34" height="92" rx="3" fill="#211f1b" stroke="#5a5346" strokeWidth="1" />
-              <rect x="107" y="34" width="4" height="10" rx="1" fill="#f5c842" />
-              <rect x="107" y="48" width="4" height="8" rx="1" fill="#f5c842" />
-              <rect x="107" y="60" width="4" height="7" rx="1" fill="#f5c842" />
-              <rect x="107" y="71" width="4" height="5" rx="1" fill="#fff2c2" />
-              <rect x="117" y="24" width="28" height="11" rx="2" fill="#0d0d0d" />
-              <text
-                x="131"
-                y="32"
-                textAnchor="middle"
-                fill="#f5c842"
-                fontSize="7"
-                fontWeight="700"
-              >
-                92%
-              </text>
-              <line x1="118" y1="44" x2="144" y2="44" stroke="#8a6a00" strokeWidth="2" />
-              <line x1="118" y1="53" x2="139" y2="53" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
-              <line x1="118" y1="62" x2="143" y2="62" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
-              <line x1="118" y1="71" x2="136" y2="71" stroke="#0d0d0d" strokeOpacity="0.28" strokeWidth="2" />
-              <line x1="16" y1="112" x2="111" y2="86" stroke="#f5c842" strokeOpacity="0.45" strokeWidth="1.2" />
-              <line x1="16" y1="116" x2="111" y2="102" stroke="#fff2c2" strokeOpacity="0.35" strokeWidth="1" />
+              {JOB_WALL_SHEETS.map((sheet, idx) => {
+                const x = 14 + idx * 47;
+                const y = sheet.isDoor ? 16 : 24;
+                const w = sheet.isDoor ? 42 : 40;
+                const h = sheet.isDoor ? 116 : 100;
+                return (
+                  <g key={sheet.id}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={w}
+                      height={h}
+                      rx="3"
+                      fill={sheet.isDoor ? "#f5f0e8" : "#24211c"}
+                      stroke={sheet.isDoor ? "#f5c842" : "#6f6654"}
+                      strokeWidth={sheet.isDoor ? 2.2 : 1}
+                    />
+                    <text
+                      x={x + w / 2}
+                      y={y + 15}
+                      textAnchor="middle"
+                      fill={sheet.isDoor ? "#0d0d0d" : "#f5c842"}
+                      fontSize="7.5"
+                      fontWeight="700"
+                    >
+                      {sheet.matchPct}%
+                    </text>
+                    {sheet.chips.map((chip, cIdx) => {
+                      const cy = y + 24 + cIdx * 13;
+                      return (
+                        <rect
+                          key={`${sheet.id}-${chip.skill}`}
+                          x={x + 5}
+                          y={cy}
+                          width={w - 10}
+                          height={8}
+                          rx="1.5"
+                          fill={
+                            chip.matched
+                              ? sheet.isDoor
+                                ? "rgba(245,200,66,0.35)"
+                                : "rgba(245,240,232,0.12)"
+                              : "rgba(212,83,59,0.16)"
+                          }
+                          stroke={chip.matched ? "none" : "#d4533b"}
+                          strokeDasharray={chip.matched ? undefined : "2 1.5"}
+                          strokeWidth={0.8}
+                        />
+                      );
+                    })}
+                    {sheet.lines.map((_, lIdx) => (
+                      <line
+                        key={`${sheet.id}-l-${lIdx}`}
+                        x1={x + 5}
+                        y1={y + 80 + lIdx * 7}
+                        x2={x + w - 7}
+                        y2={y + 80 + lIdx * 7}
+                        stroke={sheet.isDoor ? "#0d0d0d" : "#f5f0e8"}
+                        strokeOpacity={sheet.isDoor ? 0.35 : 0.25}
+                        strokeWidth={1.4}
+                      />
+                    ))}
+                  </g>
+                );
+              })}
+              <line x1="8" y1="112" x2="108" y2="74" stroke="#f5c842" strokeOpacity="0.45" strokeWidth="1.2" />
             </svg>
           </article>
 

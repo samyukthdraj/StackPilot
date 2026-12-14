@@ -6,13 +6,49 @@ import { useFrame, useThree } from "@react-three/fiber";
 import {
   COLUMNS_BASE_POS,
   JOB_SIBLING_Z,
-  JOB_WALL_SHEETS,
   PALETTE,
   TIER_CONFIG,
-  type JobWallSheetSpec,
   type QualityTier,
 } from "./constants";
+import { JOB_WALL_SHEETS, type JobWallSheetSpec } from "./job-wall-data";
 import type { FilmState } from "./state";
+
+function drawFittedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  maxPx: number,
+  minPx: number,
+  buildFont: (px: number) => string,
+): void {
+  let size = maxPx;
+  ctx.font = buildFont(size);
+  while (size > minPx && ctx.measureText(text).width > maxWidth) {
+    size -= 0.5;
+    ctx.font = buildFont(size);
+  }
+  if (ctx.measureText(text).width <= maxWidth) {
+    ctx.fillText(text, x, y);
+    return;
+  }
+  // Fallback 2-line wrap without ever clipping
+  const words = text.split(" ");
+  let line1 = "";
+  let idx = 0;
+  for (; idx < words.length; idx++) {
+    const cand = line1 ? `${line1} ${words[idx]}` : words[idx];
+    if (ctx.measureText(cand).width <= maxWidth) {
+      line1 = cand;
+    } else {
+      break;
+    }
+  }
+  const line2 = words.slice(idx).join(" ");
+  ctx.fillText(line1 || text, x, y - size * 0.35);
+  if (line2) ctx.fillText(line2, x, y + size * 0.85, maxWidth);
+}
 
 const SIBLING_WIDTH = 1.95;
 const SIBLING_HEIGHT = 2.85;
@@ -68,20 +104,63 @@ function createSiblingSheetTexture(
     ctx.font = "600 14px monospace";
     ctx.fillText("EXAMPLE FIT SCORE", 42, 316);
 
-    spec.highlights.forEach((skill, idx) => {
-      const y = 376 + idx * 58;
-      ctx.fillStyle = "rgba(13, 13, 13, 0.08)";
-      ctx.fillRect(42, y, 428, 36);
-      ctx.fillStyle = PALETTE.void;
-      ctx.font = "600 18px sans-serif";
-      ctx.fillText(skill, 58, y + 24);
+    spec.chips.forEach((chip, idx) => {
+      const y = 350 + idx * 48;
+      if (chip.matched) {
+        ctx.fillStyle = "rgba(245, 200, 66, 0.22)";
+        ctx.fillRect(42, y, 428, 38);
+        ctx.fillStyle = PALETTE.gold;
+        ctx.fillRect(42, y, 7, 38);
+        ctx.fillStyle = PALETTE.void;
+      } else {
+        ctx.fillStyle = "rgba(212, 83, 59, 0.08)";
+        ctx.fillRect(42, y, 428, 38);
+        ctx.save();
+        ctx.strokeStyle = PALETTE.missingRed;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 5]);
+        ctx.strokeRect(43.5, y + 1.5, 425, 35);
+        ctx.restore();
+        ctx.fillStyle = PALETTE.missingRed;
+      }
+
+      if (!chip.matched) {
+        ctx.save();
+        ctx.font = "700 11px monospace";
+        ctx.textAlign = "right";
+        ctx.fillText("MISSING", 456, y + 23);
+        ctx.restore();
+      }
+      drawFittedText(
+        ctx,
+        chip.skill,
+        62,
+        y + 25,
+        chip.matched ? 392 : 318,
+        18,
+        13,
+        (px) => `700 ${px}px sans-serif`,
+      );
     });
 
-    for (let i = 0; i < 4; i++) {
-      const y = 590 + i * 28;
-      ctx.fillStyle = "rgba(13, 13, 13, 0.14)";
-      ctx.fillRect(42, y, i % 2 === 0 ? 390 : 280, 6);
-    }
+    spec.lines.forEach((reqLine, idx) => {
+      const y = 576 + idx * 48;
+      ctx.fillStyle = "rgba(13, 13, 13, 0.32)";
+      ctx.beginPath();
+      ctx.arc(48, y - 5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(13, 13, 13, 0.84)";
+      drawFittedText(
+        ctx,
+        reqLine,
+        60,
+        y,
+        408,
+        16,
+        12,
+        (px) => `500 ${px}px sans-serif`,
+      );
+    });
 
     ctx.restore();
   }

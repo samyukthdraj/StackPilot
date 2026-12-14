@@ -202,64 +202,6 @@ export const RETURN_SHEET_CENTER: readonly [number, number, number] = [
 ];
 export const CTA_CAMERA_Z = -3.25;
 
-export interface JobWallSheetSpec {
-  id: number;
-  title: string;
-  matchPct: number;
-  roleTag: string;
-  highlights: readonly string[];
-  isDoor: boolean;
-  x: number;
-}
-
-export const JOB_WALL_SHEETS: readonly JobWallSheetSpec[] = [
-  {
-    id: 0,
-    title: "Backend API Engineer",
-    matchPct: 78,
-    roleTag: "EXAMPLE MATCH",
-    highlights: ["Node.js", "PostgreSQL", "REST APIs"],
-    isDoor: false,
-    x: JOB_WALL_CENTER_X - JOB_SHEET_PITCH * 2,
-  },
-  {
-    id: 1,
-    title: "Full-Stack TypeScript Dev",
-    matchPct: 86,
-    roleTag: "EXAMPLE MATCH",
-    highlights: ["React", "Next.js", "TypeScript"],
-    isDoor: false,
-    x: JOB_WALL_CENTER_X - JOB_SHEET_PITCH,
-  },
-  {
-    id: 2,
-    title: "Senior Platform Engineer",
-    matchPct: 92,
-    roleTag: "EXAMPLE MATCH · BEST FIT",
-    highlights: ["TypeScript", "NestJS", "Docker", "PostgreSQL"],
-    isDoor: true,
-    x: JOB_WALL_CENTER_X,
-  },
-  {
-    id: 3,
-    title: "Distributed Systems Dev",
-    matchPct: 84,
-    roleTag: "EXAMPLE MATCH",
-    highlights: ["Go", "Redis", "Kubernetes"],
-    isDoor: false,
-    x: JOB_WALL_CENTER_X + JOB_SHEET_PITCH,
-  },
-  {
-    id: 4,
-    title: "Infrastructure Engineer",
-    matchPct: 74,
-    roleTag: "EXAMPLE MATCH",
-    highlights: ["Terraform", "AWS", "CI/CD"],
-    isDoor: false,
-    x: JOB_WALL_CENTER_X + JOB_SHEET_PITCH * 2,
-  },
-];
-
 export const WORD_BASE_FONT_SIZE = 0.154;
 export type WordSizeTier = 0 | 1 | 2;
 

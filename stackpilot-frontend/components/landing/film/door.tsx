@@ -10,13 +10,32 @@ import {
   DOOR_WIDTH,
   JOB_DOOR_Z,
   JOB_WALL_CENTER_X,
-  JOB_WALL_SHEETS,
   JOB_WALL_Z,
   PALETTE,
   TIER_CONFIG,
   type QualityTier,
 } from "./constants";
+import { JOB_WALL_SHEETS } from "./job-wall-data";
 import type { FilmState } from "./state";
+
+function drawFittedLine(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  maxPx: number,
+  minPx: number,
+  buildFont: (px: number) => string,
+): void {
+  let size = maxPx;
+  ctx.font = buildFont(size);
+  while (size > minPx && ctx.measureText(text).width > maxWidth) {
+    size -= 1;
+    ctx.font = buildFont(size);
+  }
+  ctx.fillText(text, x, y, maxWidth);
+}
 
 const DOOR_THICKNESS = 0.14;
 const RAIL_W = 0.085;
@@ -70,24 +89,65 @@ function createDoorFrontTexture(
     ctx.font = "700 26px monospace";
     ctx.fillText("EXAMPLE FIT SCORE  •  EXPERIENCE / SKILLS / KEYWORDS", 84, 616);
 
-    // Matched signal badges
-    doorSpec.highlights.forEach((skill, idx) => {
+    // 4 Required skill chips (matched = gold left bar; missing = dashed #d4533b outline)
+    doorSpec.chips.forEach((chip, idx) => {
       const y = 706 + idx * 122;
-      ctx.fillStyle = "rgba(245, 200, 66, 0.22)";
-      ctx.fillRect(84, y, 856, 84);
-      ctx.fillStyle = PALETTE.gold;
-      ctx.fillRect(84, y, 10, 84);
-      ctx.fillStyle = PALETTE.void;
-      ctx.font = "700 38px Georgia, serif";
-      ctx.fillText(skill, 124, y + 54);
+      if (chip.matched) {
+        ctx.fillStyle = "rgba(245, 200, 66, 0.22)";
+        ctx.fillRect(84, y, 856, 84);
+        ctx.fillStyle = PALETTE.gold;
+        ctx.fillRect(84, y, 10, 84);
+        ctx.fillStyle = PALETTE.void;
+      } else {
+        ctx.fillStyle = "rgba(212, 83, 59, 0.08)";
+        ctx.fillRect(84, y, 856, 84);
+        ctx.save();
+        ctx.strokeStyle = PALETTE.missingRed;
+        ctx.lineWidth = 4;
+        ctx.setLineDash([16, 10]);
+        ctx.strokeRect(86, y + 2, 852, 80);
+        ctx.restore();
+        ctx.fillStyle = PALETTE.missingRed;
+      }
+
+      if (!chip.matched) {
+        ctx.save();
+        ctx.font = "700 22px monospace";
+        ctx.textAlign = "right";
+        ctx.fillText("MISSING", 912, y + 51);
+        ctx.restore();
+      }
+      drawFittedLine(
+        ctx,
+        chip.skill,
+        124,
+        y + 54,
+        chip.matched ? 786 : 640,
+        38,
+        24,
+        (px) => `700 ${px}px Georgia, serif`,
+      );
     });
 
-    // Subtle body bars
-    for (let i = 0; i < 6; i++) {
-      const y = 1260 + i * 54;
-      ctx.fillStyle = "rgba(13, 13, 13, 0.14)";
-      ctx.fillRect(84, y, i % 2 === 0 ? 820 : 620, 12);
-    }
+    // Three explicit role requirement lines (replaces grey filler bars)
+    doorSpec.lines.forEach((reqLine, idx) => {
+      const y = 1246 + idx * 108;
+      ctx.fillStyle = "rgba(13, 13, 13, 0.35)";
+      ctx.beginPath();
+      ctx.arc(96, y - 10, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(13, 13, 13, 0.86)";
+      drawFittedLine(
+        ctx,
+        reqLine,
+        122,
+        y,
+        812,
+        32,
+        22,
+        (px) => `500 ${px}px sans-serif`,
+      );
+    });
 
     ctx.fillStyle = PALETTE.mutedGold;
     ctx.font = "600 22px monospace";
