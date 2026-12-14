@@ -113,6 +113,7 @@ interface WordsMatterFilmProps {
   debugFallbackReason?: string | null;
   onGetStarted: () => void;
   onSkipToFeatures: () => void;
+  onFallbackChange?: (isFallback: boolean) => void;
   renderScenes?: FilmStageProps["renderScenes"];
 }
 
@@ -121,6 +122,7 @@ export function WordsMatterFilm({
   debugFallbackReason,
   onGetStarted,
   onSkipToFeatures,
+  onFallbackChange,
   renderScenes,
 }: WordsMatterFilmProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -202,6 +204,10 @@ export function WordsMatterFilm({
       : contextLost
         ? "webglcontextlost"
         : caps.blockReason);
+
+  useEffect(() => {
+    onFallbackChange?.(Boolean(fallbackReason));
+  }, [fallbackReason, onFallbackChange]);
 
   // Read ResizeObserver --nav-h updates from PremiumNavbar
   useEffect(() => {

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { useMotion } from "@/components/providers/motion-provider";
 import { authUtil } from "@/lib/api/auth";
 import { PremiumHero } from "./premium-hero";
@@ -77,11 +77,20 @@ function getServerFilmFlags(): FilmFlags {
 export function PremiumLandingContainer() {
   const router = useRouter();
   const { scrollTo } = useMotion();
+  const [filmFallback, setFilmFallback] = useState(false);
   const filmFlags = useSyncExternalStore(
     subscribeFilmFlags,
     getClientFilmFlags,
     getServerFilmFlags,
   );
+
+  const showStaticFallback = filmFlags.enabled && filmFallback;
+  const showLegacyPage = !filmFlags.enabled;
+  const showLiveFilm = filmFlags.enabled && !filmFallback;
+
+  const handleFallbackChange = useCallback((isFallback: boolean) => {
+    setFilmFallback(isFallback);
+  }, []);
 
   const handleGetStarted = () => {
     if (authUtil.isAuthenticated()) {
@@ -101,13 +110,14 @@ export function PremiumLandingContainer() {
 
   return (
     <div className="premium-landing-root">
-      <PremiumPageLayout>
+      <PremiumPageLayout hideFooter={showLiveFilm}>
         {filmFlags.enabled ? (
           <WordsMatterFilm
             debugMode={filmFlags.debug}
             debugFallbackReason={filmFlags.debugFallback}
             onGetStarted={handleGetStarted}
             onSkipToFeatures={handleSkipToFeatures}
+            onFallbackChange={handleFallbackChange}
           />
         ) : (
           <>
@@ -118,11 +128,30 @@ export function PremiumLandingContainer() {
             <PremiumHowItWorks />
           </>
         )}
-        <PremiumStats />
-        <FeaturesIndex />
-        <PremiumCTA onGetStarted={handleGetStarted} />
+
+        {showLiveFilm && (
+          <div className="sr-only">
+            <FeaturesIndex id="features-sr" />
+          </div>
+        )}
+
+        {showLegacyPage && (
+          <>
+            <PremiumStats />
+            <FeaturesIndex />
+            <PremiumCTA onGetStarted={handleGetStarted} />
+          </>
+        )}
+
+        {showStaticFallback && (
+          <>
+            <FeaturesIndex />
+            <PremiumStats />
+            <PremiumCTA onGetStarted={handleGetStarted} />
+          </>
+        )}
       </PremiumPageLayout>
-      <ScrollSoftPrompt onAction={handleGetStarted} />
+      {!showLiveFilm && <ScrollSoftPrompt onAction={handleGetStarted} />}
     </div>
   );
 }

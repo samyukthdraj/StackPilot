@@ -16,9 +16,13 @@ const AuthModal = dynamic(
 
 interface PremiumPageLayoutProps {
   children: ReactNode;
+  hideFooter?: boolean;
 }
 
-export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
+export function PremiumPageLayout({
+  children,
+  hideFooter = false,
+}: PremiumPageLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [authModal, setAuthModal] = useState<AuthModalMode>(null);
@@ -124,7 +128,7 @@ export function PremiumPageLayout({ children }: PremiumPageLayoutProps) {
         {children}
       </main>
 
-      <PremiumFooter />
+      {!hideFooter && <PremiumFooter />}
     </div>
   );
 }
