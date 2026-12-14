@@ -32,6 +32,9 @@ export interface FilmState {
   station3Progress: number;
   factsProgress: number;
   factsCountProgress: number;
+  duskGoldenProgress: number;
+  duskTerminatorProgress: number;
+  duskSkyWarmth: number;
   returnSheetOpacity: number;
   returnSheetFloat: number;
   heroOverlayOpacity: number;
@@ -73,6 +76,9 @@ export function createDefaultState(): FilmState {
     station3Progress: 0,
     factsProgress: 0,
     factsCountProgress: 0,
+    duskGoldenProgress: 0,
+    duskTerminatorProgress: 0,
+    duskSkyWarmth: 0,
     returnSheetOpacity: 0,
     returnSheetFloat: 0,
     heroOverlayOpacity: 1,

@@ -11,6 +11,9 @@ import {
 } from "./constants";
 import { createSeededRng, type FilmState } from "./state";
 
+const _moteGold = new THREE.Color(PALETTE.mutedGold);
+const _sparkGold = new THREE.Color(PALETTE.gold);
+
 interface VoidDustProps {
   stateRef: React.RefObject<FilmState>;
   tier: QualityTier;
@@ -61,9 +64,9 @@ export function VoidDust({
     const positions = new Float32Array(hallCount * 3);
 
     for (let i = 0; i < hallCount; i++) {
-      const x = 11.2 + rng() * 19.8;
-      const y = -2.6 + rng() * 5.2;
-      const z = -16.8 + rng() * 5.4;
+      const x = 11.2 + rng() * 27.6;
+      const y = -2.8 + rng() * 5.6;
+      const z = -16.8 + rng() * 5.6;
 
       positions[i * 3] = x;
       positions[i * 3 + 1] = y;
@@ -130,11 +133,23 @@ export function VoidDust({
       const showHall = state.hallMoteOpacity > 0.005;
       hallPts.visible = showHall;
       if (showHall) {
-        hallMat.opacity = 0.24 * state.hallMoteOpacity;
-        if (!prefersReducedMotion) {
-          hallPts.position.y = Math.sin(t * 0.35 + 1.1) * 0.05;
-          hallPts.position.x = Math.cos(t * 0.26) * 0.03;
-        }
+        // Motes stay muted paper specks in Hall, then transform into rising gold sparks (#8a6a00 -> #f5c842) during D1/D2
+        const sparkMix = THREE.MathUtils.clamp(
+          (state.progress - 0.886) / 0.012,
+          0,
+          1,
+        );
+        hallMat.color.copy(_moteGold).lerp(_sparkGold, sparkMix);
+        hallMat.size = THREE.MathUtils.lerp(0.034, 0.068, sparkMix);
+        hallMat.opacity =
+          THREE.MathUtils.lerp(0.24, 0.82, sparkMix) * state.hallMoteOpacity;
+        const boundedRise =
+          sparkMix *
+          (state.duskGoldenProgress * 0.95 + state.duskTerminatorProgress * 0.85);
+        const ambientY = prefersReducedMotion ? 0 : Math.sin(t * 0.35 + 1.1) * 0.05;
+        const ambientX = prefersReducedMotion ? 0 : Math.cos(t * 0.26) * 0.03;
+        hallPts.position.y = boundedRise + ambientY;
+        hallPts.position.x = sparkMix * 0.45 + ambientX;
       }
     }
 

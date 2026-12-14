@@ -4,6 +4,10 @@ import { useMemo, useState } from "react";
 import * as THREE from "three";
 import { M1_MAX_PROGRESS, type QualityTier } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
+import type {
+  FlaggedProgressRange,
+  FlatFieldSample,
+} from "./dusk-metrics";
 import {
   evaluateDoorLeafClearance,
   runProjectedDiagnostics,
@@ -40,6 +44,13 @@ export interface FramePerfTelemetry {
   renderMode: string;
 }
 
+export interface DuskSweepReport {
+  samples: FlatFieldSample[];
+  flaggedRanges: FlaggedProgressRange[];
+  maxFlaggedSpan: number;
+  passed: boolean;
+}
+
 interface DebugHudProps {
   progress: number;
   maxRange: number;
@@ -58,6 +69,10 @@ interface DebugHudProps {
   sheetBrightness: SheetBrightnessSample | null;
   hallSurfaceSample: HallSurfaceSample | null;
   navContrastSample: NavContrastSample | null;
+  flatFieldSample: FlatFieldSample | null;
+  duskSweepReport: DuskSweepReport | null;
+  duskSweepRunning: boolean;
+  onRunDuskSweep: () => void;
   navHeightPx: number;
   measuredBounds: ReadonlyMap<number, MeasuredLocalBounds>;
   timelineSampleU?: (p: number) => number;
@@ -81,6 +96,10 @@ export function FilmDebugHud({
   sheetBrightness,
   hallSurfaceSample,
   navContrastSample,
+  flatFieldSample,
+  duskSweepReport,
+  duskSweepRunning,
+  onRunDuskSweep,
   navHeightPx,
   measuredBounds,
 }: DebugHudProps) {
@@ -185,6 +204,19 @@ export function FilmDebugHud({
             :1 (bgY {navContrastSample.avgCanvasLuminance.toFixed(2)})
           </span>
         )}
+        {flatFieldSample && (
+          <span
+            className="film-debug-badge"
+            style={{
+              color: flatFieldSample.flagged ? "#fca5a5" : "#86efac",
+            }}
+          >
+            FlatField: {flatFieldSample.sharePct.toFixed(0)}%{" "}
+            {flatFieldSample.dominantHex} · S={flatFieldSample.avgHsl.s.toFixed(2)} L=
+            {flatFieldSample.avgHsl.l.toFixed(2)}
+            {flatFieldSample.flagged ? " FLAGGED" : ""}
+          </span>
+        )}
       </div>
 
       <div className="film-debug-controls">
@@ -245,6 +277,14 @@ export function FilmDebugHud({
           >
             Safe Zones / Overlaps
           </button>
+          <button
+            type="button"
+            onClick={onRunDuskSweep}
+            disabled={duskSweepRunning}
+            className={`film-debug-btn ${duskSweepRunning ? "is-active" : ""}`}
+          >
+            {duskSweepRunning ? "Sweeping Dusk..." : "Sweep Dusk (24x14)"}
+          </button>
         </div>
       </div>
 
@@ -292,6 +332,30 @@ export function FilmDebugHud({
               Reversibility ({revReport.stepsChecked} pts fwd/rev):{" "}
               {revReport.passed ? "PASS" : "FAIL"} · maxDelta=
               {revReport.maxStateDelta.toExponential(1)}
+            </div>
+          )}
+
+          {duskSweepReport && (
+            <div
+              className={`film-debug-rev ${duskSweepReport.passed ? "is-pass" : "is-fail"}`}
+              data-testid="dusk-sweep-summary"
+            >
+              <div>
+                Dusk 24x14 Detector ({duskSweepReport.samples.length} pts):{" "}
+                {duskSweepReport.passed ? "PASS" : "FAIL"} · maxFlaggedSpan=
+                {duskSweepReport.maxFlaggedSpan.toFixed(3)} (limit 0.008)
+              </div>
+              {duskSweepReport.flaggedRanges.length > 0 && (
+                <div style={{ fontSize: 10, marginTop: 4 }}>
+                  Flagged:{" "}
+                  {duskSweepReport.flaggedRanges
+                    .map(
+                      (r) =>
+                        `[${r.startP.toFixed(3)}..${r.endP.toFixed(3)}] (${r.maxSharePct.toFixed(0)}% ${r.sampleDominantHex})`,
+                    )
+                    .join(" | ")}
+                </div>
+              )}
             </div>
           )}
 

@@ -114,10 +114,10 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { fromP: 0.824, toP: 0.85, fromU: uSt3 + creepHalf, toU: uSt4 - creepHalf, ease: "power1.inOut" },
     // Slow-creep plateau at Bay 4 Stats (anchor at 0.868)
     { fromP: 0.85, toP: 0.886, fromU: uSt4 - creepHalf, toU: uSt4 + creepHalf, ease: "none" },
-    // Dusk C1 arc pull-back + climb out of Hall into dark sky
-    { fromP: 0.886, toP: 0.914, fromU: uSt4 + creepHalf, toU: uCtaDusk, ease: "power1.inOut" },
-    // S7 CTA plateau (0.914..0.942) & S8 End Card plateau (0.942..1.000)
-    { fromP: 0.914, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
+    // Dusk C1 arc pull-back + climb across D1 Golden Hour (0.886..0.903) & D2 Terminator (0.903..0.922)
+    { fromP: 0.886, toP: 0.922, fromU: uSt4 + creepHalf, toU: uCtaDusk, ease: "power1.inOut" },
+    // S7 CTA plateau (0.922..0.950) & S8 End Card plateau (0.950..1.000)
+    { fromP: 0.922, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
   ];
 
   cameraSegments.forEach((seg) => {
@@ -317,41 +317,88 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     },
     0.615,
   );
+  // Hall motes stay visible during Hall & ignite into Gold Dusk sparks (fade out as terminator passes floor 0.918..0.922)
   tl.fromTo(
     state,
     { hallMoteOpacity: 1 },
     {
       hallMoteOpacity: 0,
-      duration: 0.024,
+      duration: 0.008,
       ease: "none",
       immediateRender: false,
     },
-    0.888,
+    0.916,
   );
   tl.fromTo(
     state,
     { duskDustOpacity: 0 },
     {
       duskDustOpacity: 1,
-      duration: 0.02,
+      duration: 0.014,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.896,
+    0.91,
   );
   tl.fromTo(
     state,
     { duskDustOpacity: 1 },
     {
       duskDustOpacity: 0,
-      duration: 0.014,
+      duration: 0.01,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.938,
+    0.946,
   );
 
-  // Exposure: S4 threshold adaptation (1 -> 2 -> 1 settled exact 1.000 at 0.66) then Dusk dip (1 -> 0.72 -> 1 at 0.916)
+  // D1 Golden Hour [0.886..0.903], D2 Terminator [0.902..0.922], OKLab Sky Warmth [0.886..0.924]
+  tl.fromTo(
+    state,
+    { duskGoldenProgress: 0 },
+    {
+      duskGoldenProgress: 1,
+      duration: 0.017,
+      ease: "none",
+      immediateRender: false,
+    },
+    0.886,
+  );
+  tl.fromTo(
+    state,
+    { duskTerminatorProgress: 0 },
+    {
+      duskTerminatorProgress: 1,
+      duration: 0.02,
+      ease: "none",
+      immediateRender: false,
+    },
+    0.902,
+  );
+  tl.fromTo(
+    state,
+    { duskSkyWarmth: 1.0 },
+    {
+      duskSkyWarmth: 0.56,
+      duration: 0.016,
+      ease: "none",
+      immediateRender: false,
+    },
+    0.886,
+  );
+  tl.fromTo(
+    state,
+    { duskSkyWarmth: 0.56 },
+    {
+      duskSkyWarmth: 0.0,
+      duration: 0.0195,
+      ease: "power1.inOut",
+      immediateRender: false,
+    },
+    0.902,
+  );
+
+  // Exposure: S4 threshold adaptation (1 -> 2 -> 1 exact at 0.66) -> stays clean 1.0 through Dusk & CTA!
   tl.fromTo(
     state,
     { exposure: 1 },
@@ -374,30 +421,8 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     },
     0.616,
   );
-  tl.fromTo(
-    state,
-    { exposure: 1.0 },
-    {
-      exposure: 0.72,
-      duration: 0.014,
-      ease: "power1.inOut",
-      immediateRender: false,
-    },
-    0.888,
-  );
-  tl.fromTo(
-    state,
-    { exposure: 0.72 },
-    {
-      exposure: 1.0,
-      duration: 0.014,
-      ease: "power1.out",
-      immediateRender: false,
-    },
-    0.902,
-  );
 
-  // Background warmth: Void (0) -> Door warmth (0.5) -> Hall Cream (1) -> Dusk Void (0)
+  // Background warmth: Void (0) -> Door warmth (0.5) -> Hall Cream (1) -> Dusk settles clean at 0.924
   tl.fromTo(
     state,
     { bgWarmth: 0 },
@@ -424,58 +449,58 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     state,
     { bgWarmth: 1.0 },
     {
-      bgWarmth: 0.5,
-      duration: 0.014,
-      ease: "power1.in",
+      bgWarmth: 0.56,
+      duration: 0.016,
+      ease: "none",
       immediateRender: false,
     },
-    0.888,
+    0.886,
   );
   tl.fromTo(
     state,
-    { bgWarmth: 0.5 },
+    { bgWarmth: 0.56 },
     {
       bgWarmth: 0.0,
-      duration: 0.014,
-      ease: "power2.out",
+      duration: 0.0195,
+      ease: "power1.inOut",
       immediateRender: false,
     },
     0.902,
   );
 
-  // S7 Return Sheet ("Your resume")
+  // S7 Return Sheet ("Your resume"): rises into last horizon glow [0.918..0.9235], hands off exact at 0.924
   tl.fromTo(
     state,
     { returnSheetOpacity: 0 },
     {
       returnSheetOpacity: 1,
-      duration: 0.016,
+      duration: 0.0055,
       ease: "power2.out",
       immediateRender: false,
     },
-    0.9,
+    0.918,
   );
   tl.fromTo(
     state,
     { returnSheetOpacity: 1 },
     {
       returnSheetOpacity: 0,
-      duration: 0.014,
+      duration: 0.008,
       ease: "power2.in",
       immediateRender: false,
     },
-    0.938,
+    0.946,
   );
   tl.fromTo(
     state,
     { returnSheetFloat: 0 },
     {
       returnSheetFloat: 1,
-      duration: 0.052,
+      duration: 0.036,
       ease: "none",
       immediateRender: false,
     },
-    0.9,
+    0.918,
   );
 
   // Chapter overlays S1-S3
@@ -642,52 +667,52 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     0.875,
   );
 
-  // S7 CTA fades in AFTER dusk settles at 0.916
+  // S7 CTA fades in AFTER Dusk handoff settles at 0.924 [0.924..0.950]
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 0 },
     {
       ctaOverlayOpacity: 1,
-      duration: 0.01,
+      duration: 0.008,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.916,
+    0.924,
   );
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 1 },
     {
       ctaOverlayOpacity: 0,
-      duration: 0.01,
+      duration: 0.008,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.938,
+    0.942,
   );
 
-  // S8 End Card Footer [0.952 .. 1.000]
+  // S8 End Card Footer [0.950 .. 1.000] (5% plateau preserved)
   tl.fromTo(
     state,
     { endCardOpacity: 0 },
     {
       endCardOpacity: 1,
-      duration: 0.01,
+      duration: 0.008,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.946,
+    0.95,
   );
   tl.fromTo(
     state,
     { endCardProgress: 0 },
     {
       endCardProgress: 1,
-      duration: 0.048,
+      duration: 0.04,
       ease: "none",
       immediateRender: false,
     },
-    0.946,
+    0.95,
   );
 
   // Station draw-on progress (completes before/inside plateau hold!)
@@ -805,8 +830,9 @@ export function runReversibilityCheck(maxProgress = 1): ReversibilityReport {
     maxProgress >= 0.85
       ? [
           0.0, 0.025, 0.1, 0.13, 0.16, 0.2, 0.205, 0.34, 0.5, 0.54, 0.56, 0.58,
-          0.6, 0.61, 0.62, 0.66, 0.692, 0.75, 0.808, 0.838, 0.85, 0.868, 0.892,
-          0.908, 0.928, 0.942, 0.97, 1.0,
+          0.6, 0.61, 0.62, 0.66, 0.692, 0.75, 0.808, 0.838, 0.85, 0.868, 0.886,
+          0.895, 0.902, 0.907, 0.912, 0.917, 0.922, 0.924, 0.937, 0.95, 0.975,
+          1.0,
         ]
       : [0.0, 0.025, 0.1, 0.16, 0.205, 0.275, 0.34];
 

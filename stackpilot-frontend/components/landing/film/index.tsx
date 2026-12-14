@@ -24,11 +24,16 @@ import {
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
 import type {
+  DuskSweepReport,
   FramePerfTelemetry,
   HallSurfaceSample,
   NavContrastSample,
   SheetBrightnessSample,
 } from "./debug-hud";
+import {
+  groupFlaggedRanges,
+  type FlatFieldSample,
+} from "./dusk-metrics";
 import type { MeasuredLocalBounds } from "./projection";
 import { createDefaultState, type FilmState } from "./state";
 import { createFilmTimeline } from "./timeline";
@@ -195,6 +200,14 @@ export function WordsMatterFilm({
     useState<HallSurfaceSample | null>(null);
   const [navContrastSample, setNavContrastSample] =
     useState<NavContrastSample | null>(null);
+  const [flatFieldSample, setFlatFieldSample] =
+    useState<FlatFieldSample | null>(null);
+  const [duskSweepReport, setDuskSweepReport] =
+    useState<DuskSweepReport | null>(null);
+  const [duskSweepRunning, setDuskSweepRunning] = useState(false);
+  const frameReaderRef = useRef<
+    ((overrideProgress?: number) => FlatFieldSample | null) | null
+  >(null);
   const [measuredBounds, setMeasuredBounds] = useState<
     Map<number, MeasuredLocalBounds>
   >(() => new Map());
@@ -640,6 +653,77 @@ export function WordsMatterFilm({
     [syncDomOverlays],
   );
 
+  const handleRegisterFrameReader = useCallback(
+    (fn: ((overrideProgress?: number) => FlatFieldSample | null) | null) => {
+      frameReaderRef.current = fn;
+    },
+    [],
+  );
+
+  const handleRunDuskSweep = useCallback(async () => {
+    const reader = frameReaderRef.current;
+    if (!reader || duskSweepRunning) return;
+    setDuskSweepRunning(true);
+    const restoreP = smoothProgressRef.current;
+    const waitFrame = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+    // Sample across the Dusk transition [0.886 .. 0.924] in 0.005 steps (+ boundaries)
+    const rows: FlatFieldSample[] = [];
+    for (let p = 0.89; p <= 0.9221; p = Number((p + 0.005).toFixed(3))) {
+      handleScrubProgress(p);
+      await waitFrame();
+      const sample = reader(p);
+      if (sample) rows.push(sample);
+    }
+
+    const flaggedRanges = groupFlaggedRanges(rows);
+    const maxFlaggedSpan = flaggedRanges.reduce(
+      (mx, r) => Math.max(mx, r.spanP),
+      0,
+    );
+    const report: DuskSweepReport = {
+      samples: rows,
+      flaggedRanges,
+      maxFlaggedSpan,
+      passed: maxFlaggedSpan <= 0.008,
+    };
+    setDuskSweepReport(report);
+    if (typeof window !== "undefined") {
+      (
+        window as unknown as {
+          __duskSweepReport?: DuskSweepReport;
+        }
+      ).__duskSweepReport = report;
+    }
+    handleScrubProgress(restoreP);
+    setDuskSweepRunning(false);
+  }, [duskSweepRunning, handleScrubProgress]);
+
+  useEffect(() => {
+    if (!debugMode || typeof window === "undefined") return;
+    (
+      window as unknown as {
+        __filmDuskControl?: {
+          scrub: (p: number) => void;
+          readSample: (p?: number) => FlatFieldSample | null;
+          runSweep: () => Promise<void>;
+        };
+      }
+    ).__filmDuskControl = {
+      scrub: handleScrubProgress,
+      readSample: (p) => frameReaderRef.current?.(p) ?? null,
+      runSweep: handleRunDuskSweep,
+    };
+    return () => {
+      delete (
+        window as unknown as { __filmDuskControl?: unknown }
+      ).__filmDuskControl;
+    };
+  }, [debugMode, handleScrubProgress, handleRunDuskSweep]);
+
   const handleProbeComplete = useCallback((fps: number) => {
     probeCompletedRef.current = true;
     setProbeFps(fps);
@@ -677,14 +761,14 @@ export function WordsMatterFilm({
 
   const handleFocusCta = useCallback(() => {
     const p = smoothProgressRef.current;
-    if (p < 0.916 || p > 0.942) {
+    if (p < 0.924 || p > 0.948) {
       scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.0);
     }
   }, [scrollToFilmProgress]);
 
   const handleFocusEndCard = useCallback(() => {
-    if (smoothProgressRef.current < 0.946) {
-      scrollToFilmProgress(0.97, 1.0);
+    if (smoothProgressRef.current < 0.95) {
+      scrollToFilmProgress(0.975, 1.0);
     }
   }, [scrollToFilmProgress]);
 
@@ -758,6 +842,8 @@ export function WordsMatterFilm({
             onSheetBrightnessSample={setSheetBrightness}
             onHallSurfaceSample={setHallSurfaceSample}
             onNavContrastSample={setNavContrastSample}
+            onFlatFieldSample={setFlatFieldSample}
+            onRegisterFrameReader={handleRegisterFrameReader}
             onMeasureWordBounds={handleMeasureWordBounds}
             onContextLost={() => setContextLost(true)}
             renderScenes={renderScenes}
@@ -802,6 +888,10 @@ export function WordsMatterFilm({
             sheetBrightness={sheetBrightness}
             hallSurfaceSample={hallSurfaceSample}
             navContrastSample={navContrastSample}
+            flatFieldSample={flatFieldSample}
+            duskSweepReport={duskSweepReport}
+            duskSweepRunning={duskSweepRunning}
+            onRunDuskSweep={handleRunDuskSweep}
             navHeightPx={navHeightPx}
             measuredBounds={measuredBounds}
           />

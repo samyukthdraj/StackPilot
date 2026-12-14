@@ -14,6 +14,7 @@ import {
   PLAYFAIR_BOLD_WOFF,
   STATION_ANCHOR_X,
 } from "./constants";
+import { computeDuskShaderState } from "./dusk-metrics";
 import type { FilmState } from "./state";
 
 const RING_RADIUS_INNER = 0.72;
@@ -129,9 +130,108 @@ interface CreamHallProps {
   onTextSync: () => void;
 }
 
-const _creamColor = new THREE.Color(PALETTE.cream);
-const _voidColor = new THREE.Color(PALETTE.void);
-const _hallSurfaceColor = new THREE.Color(PALETTE.cream);
+const _creamLinear = new THREE.Color(PALETTE.cream);
+const _warmGoldLinear = new THREE.Color(PALETTE.warmDoor);
+const _goldLinear = new THREE.Color(PALETTE.gold);
+const _softGoldLinear = new THREE.Color("#f3d27a");
+const _midAmberLinear = new THREE.Color("#a8791c");
+const _deepUmberLinear = new THREE.Color("#4a3510");
+const _darkSkyLinear = new THREE.Color("#14110a");
+
+const DUSK_HALL_VERT = `
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const DUSK_HALL_FRAG = `
+  uniform vec3 uCream;
+  uniform vec3 uSoftGold;
+  uniform vec3 uWarmDoor;
+  uniform vec3 uGold;
+  uniform vec3 uMidAmber;
+  uniform vec3 uDeepUmber;
+  uniform vec3 uDarkSky;
+  uniform float uDuskMix;
+  uniform float uGoldenHour;
+  uniform float uTerminatorY;
+  uniform float uTerminatorActive;
+  uniform float uSurfaceKind;
+  varying vec3 vWorldPos;
+
+  void main() {
+    if (uDuskMix <= 0.001) {
+      gl_FragColor = vec4(uCream, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
+
+    float hNorm = clamp((vWorldPos.y + 3.4) / 8.2, 0.0, 1.0);
+    float xLeftLight = 1.0 - clamp((vWorldPos.x - 24.0) / 17.0, 0.0, 1.0);
+
+    vec3 goldenSurface;
+    if (uSurfaceKind > 1.5) {
+      // Ceiling / return walls shadow gently warmer -> deep umber overhead
+      goldenSurface = mix(uMidAmber, uDeepUmber, 0.35 + 0.5 * (1.0 - xLeftLight));
+    } else if (uSurfaceKind > 0.5) {
+      // Hall floor sunlit from left shafts with horizon warmth near wall seam
+      float zNear = 1.0 - clamp((vWorldPos.z + 17.2) / 9.5, 0.0, 1.0);
+      goldenSurface = mix(uDeepUmber, uMidAmber, 0.25 + 0.55 * xLeftLight);
+      goldenSurface = mix(goldenSurface, uWarmDoor, 0.38 * zNear * xLeftLight);
+    } else {
+      // Back wall: lower third glowing #e9b84a, mid #f3d27a -> #a8791c, upper #a8791c -> #4a3510
+      vec3 lowerWall = mix(uWarmDoor, uSoftGold, xLeftLight * 0.58);
+      vec3 midWall = mix(uMidAmber, uSoftGold, xLeftLight * 0.72);
+      vec3 upperWall = mix(uDeepUmber, uMidAmber, xLeftLight * 0.65);
+      float lowerBand = 1.0 - smoothstep(0.08, 0.38, hNorm);
+      float upperBand = smoothstep(0.42, 0.92, hNorm);
+      goldenSurface = mix(midWall, lowerWall, lowerBand);
+      goldenSurface = mix(goldenSurface, upperWall, upperBand);
+    }
+
+    vec3 litCol = mix(uCream, goldenSurface, uDuskMix);
+
+    // D2 Terminator sweep (falloff 0.8 world units, glowing gold band 0.5 world units)
+    float d = vWorldPos.y - uTerminatorY;
+    float darkMask = smoothstep(-0.4, 0.4, d) * uTerminatorActive;
+    float bandCore = exp(-pow(d / 0.14, 2.0)) * uTerminatorActive;
+    float bandHalo = smoothstep(0.28, 0.0, abs(d)) * uTerminatorActive;
+
+    vec3 col = mix(litCol, uDarkSky, darkMask);
+    vec3 edgeBandCol = mix(uWarmDoor, uGold, bandCore);
+    col = mix(col, edgeBandCol, bandHalo * 0.94);
+    col += uGold * bandCore * (0.38 + 0.16 * uGoldenHour);
+
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+function createHallDuskMaterial(surfaceKind: 0 | 1 | 2): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uCream: { value: _creamLinear },
+      uSoftGold: { value: _softGoldLinear },
+      uWarmDoor: { value: _warmGoldLinear },
+      uGold: { value: _goldLinear },
+      uMidAmber: { value: _midAmberLinear },
+      uDeepUmber: { value: _deepUmberLinear },
+      uDarkSky: { value: _darkSkyLinear },
+      uDuskMix: { value: 0 },
+      uGoldenHour: { value: 0 },
+      uTerminatorY: { value: 8.5 },
+      uTerminatorActive: { value: 0 },
+      uSurfaceKind: { value: surfaceKind },
+    },
+    vertexShader: DUSK_HALL_VERT,
+    fragmentShader: DUSK_HALL_FRAG,
+  });
+}
 
 export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
   const cam = useThree((s) => s.camera);
@@ -143,7 +243,18 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
   const s3ChipRefs = useRef<Array<THREE.Group | null>>([]);
   const s3StatusDotRef = useRef<THREE.Mesh>(null);
   const hairlineRefs = useRef<Array<THREE.Mesh | null>>([]);
-  const wallMatRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
+  const duskHairlineRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const floorHorizonRef = useRef<THREE.Mesh>(null);
+  const hallGroupRef = useRef<THREE.Group>(null);
+
+  const wallDuskMats = useMemo(
+    () => ({
+      wall: createHallDuskMaterial(0),
+      floor: createHallDuskMaterial(1),
+      ceilAndSide: createHallDuskMaterial(2),
+    }),
+    [],
+  );
 
   const sectorAssets = useMemo(
     () =>
@@ -182,8 +293,11 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       });
       dashedLine.geometry.dispose();
       (dashedLine.material as THREE.Material).dispose();
+      wallDuskMats.wall.dispose();
+      wallDuskMats.floor.dispose();
+      wallDuskMats.ceilAndSide.dispose();
     };
-  }, [sectorAssets, dashedLine]);
+  }, [sectorAssets, dashedLine, wallDuskMats]);
 
   const hairlineBaseXs = useMemo(
     () => [
@@ -194,6 +308,8 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
     ],
     [],
   );
+
+  const duskHairlineXs = useMemo(() => [28.4, 31.8, 35.2, 38.6], []);
 
   useFrame((rootState) => {
     const state = stateRef.current;
@@ -279,12 +395,42 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       s3StatusDotRef.current.position.x = THREE.MathUtils.lerp(-1.05, 1.05, s3);
     }
 
-    // Strict #f5f0e8 across Hall & Stats Bay; dim gracefully on climb into Dusk (S7)
-    const wallWarmth =
-      state.progress >= 0.888 ? THREE.MathUtils.clamp(state.bgWarmth, 0, 1) : 1;
-    _hallSurfaceColor.copy(_voidColor).lerp(_creamColor, wallWarmth);
-    wallMatRefs.current.forEach((mat) => {
-      if (mat) mat.color.copy(_hallSurfaceColor);
+    // Bay 5 architectural Dusk hairlines + floor horizon seam stay crisp through D1/D2
+    const showDuskHallProps = state.progress >= 0.882 && state.progress <= 0.925;
+    const duskLineFade =
+      THREE.MathUtils.smoothstep(state.progress, 0.882, 0.887) *
+      (1 - THREE.MathUtils.smoothstep(state.progress, 0.916, 0.923));
+    if (floorHorizonRef.current) {
+      floorHorizonRef.current.visible = showDuskHallProps && duskLineFade > 0.005;
+      const mat = floorHorizonRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.42 * duskLineFade;
+    }
+    duskHairlineRefs.current.forEach((m) => {
+      if (!m) return;
+      m.visible = showDuskHallProps && duskLineFade > 0.005;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.28 * duskLineFade;
+    });
+
+    // Strict #f5f0e8 during Hall & Stats Bay; D1 Golden Hour + D2 Terminator Shader during Dusk (hide cleanly after handoff 0.924)
+    const dusk = computeDuskShaderState(
+      state.progress,
+      state.duskGoldenProgress,
+      state.duskTerminatorProgress,
+    );
+    if (hallGroupRef.current) {
+      hallGroupRef.current.visible = state.progress < 0.9235;
+    }
+    const duskMatList = [
+      wallDuskMats.wall,
+      wallDuskMats.floor,
+      wallDuskMats.ceilAndSide,
+    ];
+    duskMatList.forEach((mat) => {
+      mat.uniforms.uDuskMix.value = dusk.duskMix;
+      mat.uniforms.uGoldenHour.value = dusk.goldenHour;
+      mat.uniforms.uTerminatorY.value = dusk.terminatorY;
+      mat.uniforms.uTerminatorActive.value = dusk.terminatorActive;
     });
   });
 
@@ -293,57 +439,66 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
   };
 
   return (
-    <group>
-      {/* Back specimen wall */}
-      <mesh position={[20.5, 0.5, HALL_WALL_Z]}>
-        <planeGeometry args={[36, 7.8]} />
-        <meshBasicMaterial
-          ref={(el) => {
-            wallMatRefs.current[0] = el;
-          }}
-          color={PALETTE.cream}
-        />
+    <group ref={hallGroupRef}>
+      {/* Back specimen wall (taller right-dusk alcove for smooth rising arc + terminator sweep) */}
+      <mesh position={[27.5, 3.5, HALL_WALL_Z]} material={wallDuskMats.wall}>
+        <planeGeometry args={[50, 13.8]} />
       </mesh>
       {/* Floor */}
-      <mesh position={[20.5, -3.4, -14.2]} rotation={[-Math.PI * 0.5, 0, 0]}>
-        <planeGeometry args={[38, 14]} />
-        <meshBasicMaterial
-          ref={(el) => {
-            wallMatRefs.current[1] = el;
-          }}
-          color={PALETTE.cream}
-        />
+      <mesh
+        position={[27.5, -3.4, -14.2]}
+        rotation={[-Math.PI * 0.5, 0, 0]}
+        material={wallDuskMats.floor}
+      >
+        <planeGeometry args={[52, 16]} />
       </mesh>
-      {/* Ceiling */}
-      <mesh position={[20.5, 4.4, -14.2]} rotation={[Math.PI * 0.5, 0, 0]}>
-        <planeGeometry args={[38, 14]} />
-        <meshBasicMaterial
-          ref={(el) => {
-            wallMatRefs.current[2] = el;
-          }}
-          color={PALETTE.cream}
-        />
+      {/* Ceiling covers Stations 1..3 + Bay 4 (keeps Bay 5 Dusk vertical wall open for rising arc) */}
+      <mesh
+        position={[17.5, 4.4, -14.2]}
+        rotation={[Math.PI * 0.5, 0, 0]}
+        material={wallDuskMats.ceilAndSide}
+      >
+        <planeGeometry args={[24, 14]} />
       </mesh>
       {/* Left closing hall return wall */}
-      <mesh position={[5.8, 0.5, -14.2]} rotation={[0, Math.PI * 0.5, 0]}>
+      <mesh
+        position={[5.8, 0.5, -14.2]}
+        rotation={[0, Math.PI * 0.5, 0]}
+        material={wallDuskMats.ceilAndSide}
+      >
         <planeGeometry args={[14, 7.8]} />
-        <meshBasicMaterial
-          ref={(el) => {
-            wallMatRefs.current[3] = el;
-          }}
-          color={PALETTE.cream}
-        />
       </mesh>
-      {/* Right closing hall return wall */}
-      <mesh position={[33.5, 0.5, -14.2]} rotation={[0, -Math.PI * 0.5, 0]}>
-        <planeGeometry args={[14, 7.8]} />
-        <meshBasicMaterial
-          ref={(el) => {
-            wallMatRefs.current[4] = el;
-          }}
-          color={PALETTE.cream}
-        />
+      {/* Right closing hall return wall beyond Dusk exit */}
+      <mesh
+        position={[47.5, 3.5, -14.2]}
+        rotation={[0, -Math.PI * 0.5, 0]}
+        material={wallDuskMats.ceilAndSide}
+      >
+        <planeGeometry args={[16, 13.8]} />
       </mesh>
+
+      {/* Architectural Dusk floor horizon seam + vertical hairlines (Bay 5, zero Stats overlap) */}
+      <mesh
+        ref={floorHorizonRef}
+        position={[33.0, -3.37, HALL_WALL_Z + 0.05]}
+        visible={false}
+      >
+        <planeGeometry args={[28, 0.032]} />
+        <meshBasicMaterial color="#4a3510" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {duskHairlineXs.map((hx, idx) => (
+        <mesh
+          key={`dusk-hl-${hx}`}
+          ref={(el) => {
+            duskHairlineRefs.current[idx] = el;
+          }}
+          position={[hx, 2.2, HALL_WALL_Z + 0.04]}
+          visible={false}
+        >
+          <planeGeometry args={[0.025, 11.2]} />
+          <meshBasicMaterial color="#4a3510" transparent opacity={0} depthWrite={false} />
+        </mesh>
+      ))}
 
       {/* Vertical 1 CSS px hairline station dividers (0.85x truck parallax) */}
       {hairlineBaseXs.map((hx, idx) => (

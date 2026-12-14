@@ -589,7 +589,7 @@ export function runProjectedDiagnostics(
   const overlapRows: OverlapCheckRow[] = [];
   const hallFramingRows: HallFramingRow[] = [];
 
-  const safeProgresses = [0, 0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34, 0.928];
+  const safeProgresses = [0, 0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34, 0.937];
   const overlapProgresses = [0.08, 0.1, 0.13, 0.16, 0.2, 0.275, 0.34];
 
   const pos = new THREE.Vector3();

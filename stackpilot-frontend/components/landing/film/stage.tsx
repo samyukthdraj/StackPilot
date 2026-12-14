@@ -13,6 +13,7 @@ import { WeightedColumns } from "./columns";
 import { JobWall } from "./job-wall";
 import { DoorPortal } from "./door";
 import { CreamHall } from "./hall";
+import { DuskSunset } from "./dusk-sunset";
 import { VoidDust } from "./dust";
 import type {
   FramePerfTelemetry,
@@ -20,6 +21,10 @@ import type {
   NavContrastSample,
   SheetBrightnessSample,
 } from "./debug-hud";
+import {
+  analyzeRgbaBufferFlatField,
+  type FlatFieldSample,
+} from "./dusk-metrics";
 import type { MeasuredLocalBounds } from "./projection";
 import type { FilmState } from "./state";
 
@@ -95,6 +100,10 @@ interface DemandBridgeProps {
   onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
   onHallSurfaceSample?: (sample: HallSurfaceSample) => void;
   onNavContrastSample?: (sample: NavContrastSample) => void;
+  onFlatFieldSample?: (sample: FlatFieldSample) => void;
+  onRegisterFrameReader?: (
+    fn: ((overrideProgress?: number) => FlatFieldSample | null) | null,
+  ) => void;
   stateRef: React.RefObject<FilmState>;
   isInViewport: boolean;
   prefersReducedMotion: boolean;
@@ -122,12 +131,15 @@ function DemandBridge({
   onSheetBrightnessSample,
   onHallSurfaceSample,
   onNavContrastSample,
+  onFlatFieldSample,
+  onRegisterFrameReader,
   stateRef,
   isInViewport,
   prefersReducedMotion,
   debugMode,
   navHeightPx,
 }: DemandBridgeProps) {
+  const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const probeStartRef = useRef<number | null>(null);
   const probeFramesRef = useRef(0);
@@ -140,6 +152,7 @@ function DemandBridge({
   const lastUiReportRef = useRef(0);
   const lastBrightnessSampleRef = useRef(0);
   const pixelBufRef = useRef(new Uint8Array(4));
+  const gridFullBufRef = useRef<Uint8Array | null>(null);
 
   useEffect(() => {
     onRegisterInvalidate(invalidate);
@@ -148,6 +161,29 @@ function DemandBridge({
       onRegisterInvalidate(null);
     };
   }, [invalidate, onRegisterInvalidate]);
+
+  useEffect(() => {
+    if (!debugMode || !onRegisterFrameReader) return;
+    const reader = (overrideProgress?: number): FlatFieldSample | null => {
+      const glCtx = gl.getContext();
+      const dbW = glCtx.drawingBufferWidth;
+      const dbH = glCtx.drawingBufferHeight;
+      if (dbW <= 0 || dbH <= 0) return null;
+      const needed = dbW * dbH * 4;
+      if (!gridFullBufRef.current || gridFullBufRef.current.length !== needed) {
+        gridFullBufRef.current = new Uint8Array(needed);
+      }
+      glCtx.readPixels(0, 0, dbW, dbH, glCtx.RGBA, glCtx.UNSIGNED_BYTE, gridFullBufRef.current);
+      return analyzeRgbaBufferFlatField(
+        gridFullBufRef.current,
+        dbW,
+        dbH,
+        overrideProgress ?? stateRef.current.progress,
+      );
+    };
+    onRegisterFrameReader(reader);
+    return () => onRegisterFrameReader(null);
+  }, [debugMode, gl, onRegisterFrameReader, stateRef]);
 
   useEffect(() => {
     const onVisChange = () => {
@@ -237,8 +273,8 @@ function DemandBridge({
         if (
           onSheetBrightnessSample &&
           (stateRef.current.progress <= 0.08 ||
-            (stateRef.current.progress >= 0.916 &&
-              stateRef.current.progress <= 0.942))
+            (stateRef.current.progress >= 0.924 &&
+              stateRef.current.progress <= 0.95))
         ) {
           let bestLum = -1;
           let bestR = 0;
@@ -323,6 +359,30 @@ function DemandBridge({
             theme: stateRef.current.navTheme,
           });
         }
+
+        if (onFlatFieldSample) {
+          const needed = dbW * dbH * 4;
+          if (!gridFullBufRef.current || gridFullBufRef.current.length !== needed) {
+            gridFullBufRef.current = new Uint8Array(needed);
+          }
+          glCtx.readPixels(
+            0,
+            0,
+            dbW,
+            dbH,
+            glCtx.RGBA,
+            glCtx.UNSIGNED_BYTE,
+            gridFullBufRef.current,
+          );
+          onFlatFieldSample(
+            analyzeRgbaBufferFlatField(
+              gridFullBufRef.current,
+              dbW,
+              dbH,
+              stateRef.current.progress,
+            ),
+          );
+        }
       }
     }
 
@@ -354,6 +414,10 @@ export interface FilmStageProps {
   onSheetBrightnessSample?: (sample: SheetBrightnessSample) => void;
   onHallSurfaceSample?: (sample: HallSurfaceSample) => void;
   onNavContrastSample?: (sample: NavContrastSample) => void;
+  onFlatFieldSample?: (sample: FlatFieldSample) => void;
+  onRegisterFrameReader?: (
+    fn: ((overrideProgress?: number) => FlatFieldSample | null) | null,
+  ) => void;
   onMeasureWordBounds?: (id: number, bounds: MeasuredLocalBounds) => void;
   onContextLost: () => void;
   renderScenes?: (args: SceneRenderArgs) => React.ReactNode;
@@ -375,6 +439,8 @@ export function FilmStage({
   onSheetBrightnessSample,
   onHallSurfaceSample,
   onNavContrastSample,
+  onFlatFieldSample,
+  onRegisterFrameReader,
   onMeasureWordBounds,
   onContextLost,
   renderScenes,
@@ -454,6 +520,8 @@ export function FilmStage({
           onSheetBrightnessSample={onSheetBrightnessSample}
           onHallSurfaceSample={onHallSurfaceSample}
           onNavContrastSample={onNavContrastSample}
+          onFlatFieldSample={onFlatFieldSample}
+          onRegisterFrameReader={onRegisterFrameReader}
           stateRef={stateRef}
           isInViewport={isInViewport}
           prefersReducedMotion={prefersReducedMotion}
@@ -479,6 +547,7 @@ export function FilmStage({
             <JobWall stateRef={stateRef} tier={tier} />
             <DoorPortal stateRef={stateRef} tier={tier} />
             <CreamHall stateRef={stateRef} onTextSync={handleTextSync} />
+            <DuskSunset stateRef={stateRef} tier={tier} />
             <ReturnSheet
               stateRef={stateRef}
               prefersReducedMotion={prefersReducedMotion}

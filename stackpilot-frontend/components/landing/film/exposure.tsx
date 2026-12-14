@@ -4,6 +4,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PALETTE } from "./constants";
+import { evaluateDuskOklabLinear } from "./dusk-metrics";
 import type { FilmState } from "./state";
 
 const _voidColor = new THREE.Color(PALETTE.void);
@@ -27,7 +28,10 @@ export function ExposureRig({ stateRef }: ExposureRigProps) {
     rootState.gl.toneMappingExposure = state.exposure;
 
     const warmth = THREE.MathUtils.clamp(state.bgWarmth, 0, 1);
-    if (warmth <= 0.5) {
+    if (state.progress >= 0.886) {
+      const [lr, lg, lb] = evaluateDuskOklabLinear(state.duskSkyWarmth);
+      _bgColor.setRGB(lr, lg, lb);
+    } else if (warmth <= 0.5) {
       _bgColor.copy(_voidColor).lerp(_warmColor, warmth * 2);
     } else {
       _bgColor.copy(_warmColor).lerp(_creamColor, (warmth - 0.5) * 2);
@@ -38,10 +42,12 @@ export function ExposureRig({ stateRef }: ExposureRigProps) {
     }
     if (fogRef.current) {
       fogRef.current.color.copy(_bgColor);
+      const effectiveWarmth =
+        state.progress >= 0.886 ? state.duskSkyWarmth : warmth;
       fogRef.current.density = THREE.MathUtils.lerp(
         0.018,
         0.0,
-        Math.min(1, warmth * 1.4),
+        Math.min(1, effectiveWarmth * 1.4),
       );
     }
 

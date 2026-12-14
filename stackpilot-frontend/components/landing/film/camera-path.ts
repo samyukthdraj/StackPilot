@@ -333,7 +333,7 @@ export function getFilmCameraPath(): FilmCameraPath {
     },
     {
       name: "ctaDusk",
-      progress: 0.928,
+      progress: 0.937,
       u: (lenVoid + lenArc + lenHall + lenDusk) / totalLength,
       lookAt: new THREE.Vector3(
         RETURN_SHEET_CENTER[0],
@@ -363,8 +363,8 @@ export function getFilmCameraPath(): FilmCameraPath {
     0.5,
   );
 
-  const duskMidU = (lenVoid + lenArc + lenHall + lenDusk * 0.42) / totalLength;
-  const duskMidLook = new THREE.Vector3(38.2, 4.6, -12.0);
+  const duskMidU = (lenVoid + lenArc + lenHall + lenDusk * 0.62) / totalLength;
+  const duskMidLook = new THREE.Vector3(34.2, 2.2, -17.2);
   const st4Waypoint = waypoints[waypoints.length - 2];
   const ctaWaypoint = waypoints[waypoints.length - 1];
 
@@ -437,8 +437,8 @@ export function runCameraPathAssertions(
     ["Station 2", 0.75, waypointMap.station2.position.x],
     ["Station 3", 0.808, waypointMap.station3.position.x],
     ["Station 4 Stats", 0.868, waypointMap.station4.position.x],
-    ["CTA Dusk", 0.928, waypointMap.ctaDusk.position.x],
-    ["End Card", 0.97, waypointMap.ctaDusk.position.x],
+    ["CTA Dusk", 0.937, waypointMap.ctaDusk.position.x],
+    ["End Card", 0.975, waypointMap.ctaDusk.position.x],
   ];
 
   holdChecks.forEach(([label, p, expectedX]) => {
