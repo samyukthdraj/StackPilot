@@ -722,7 +722,6 @@ export function WordsMatterFilm({
       <div id="how-it-works">
         <FilmFallback
           reason={fallbackReason}
-          onGetStarted={onGetStarted}
           onSeeFeatures={onSkipToFeatures}
         />
       </div>

@@ -132,7 +132,6 @@ export function PremiumLandingContainer({
         ) : (
           <>
             <PremiumHero
-              onGetStarted={handleGetStarted}
               onSeeHowItWorks={handleSeeHowItWorks}
             />
             <PremiumHowItWorks />

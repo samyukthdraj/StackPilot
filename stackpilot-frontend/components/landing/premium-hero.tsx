@@ -6,7 +6,6 @@ import { useGSAP } from "@gsap/react";
 import { attachMagneticButtons } from "./magnetic";
 
 interface PremiumHeroProps {
-  onGetStarted: () => void;
   onSeeHowItWorks: () => void;
 }
 
@@ -34,7 +33,6 @@ const TARGET_DASH_OFFSET = RING_CIRCUMFERENCE * (1 - TARGET_SCORE / 100);
 const MAX_TILT_DEG = 6;
 
 export function PremiumHero({
-  onGetStarted,
   onSeeHowItWorks,
 }: PremiumHeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -284,14 +282,6 @@ export function PremiumHero({
             ))}
           </h1>
           <div className="premium-hero-ctas">
-            <button
-              type="button"
-              onClick={onGetStarted}
-              className="premium-btn-pill premium-btn-light magnetic-btn"
-              aria-label="Scan my resume free with StackPilot"
-            >
-              Scan my resume free
-            </button>
             <button
               type="button"
               onClick={onSeeHowItWorks}

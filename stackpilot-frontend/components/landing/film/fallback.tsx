@@ -3,17 +3,15 @@
 import { ATS_CATEGORIES } from "./constants";
 
 interface FilmFallbackProps {
-  onGetStarted: () => void;
   onSeeFeatures: () => void;
   reason?: string;
 }
 
 /**
- * Reduced-motion / non-WebGL / Save-Data fallback skeleton for M1 (S0-S2).
+ * Reduced-motion / non-WebGL / Save-Data fallback skeleton.
  * Renders crisp Hero copy + static editorial SVG chapters on #0d0d0d.
  */
 export function FilmFallback({
-  onGetStarted,
   onSeeFeatures,
   reason,
 }: FilmFallbackProps) {
@@ -33,14 +31,6 @@ export function FilmFallback({
             Elevate Your Developer Career with AI Intelligence
           </h1>
           <div className="film-hero-actions">
-            <button
-              type="button"
-              onClick={onGetStarted}
-              className="premium-btn-pill premium-btn-light"
-              aria-label="Scan my resume free with StackPilot"
-            >
-              Scan my resume free
-            </button>
             <button
               type="button"
               onClick={onSeeFeatures}

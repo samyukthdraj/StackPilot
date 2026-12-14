@@ -294,14 +294,6 @@ export function FilmOverlay({
           <div className="film-hero-actions">
             <button
               type="button"
-              onClick={onGetStarted}
-              className="premium-btn-pill premium-btn-light magnetic-btn"
-              aria-label="Scan my resume free with StackPilot"
-            >
-              Scan my resume free
-            </button>
-            <button
-              type="button"
               onClick={onSeeHowItWorks}
               className="premium-btn-pill premium-btn-dark hero-secondary-btn magnetic-btn"
               aria-label="See how StackPilot works"
