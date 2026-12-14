@@ -54,6 +54,7 @@ interface ComputedTickTrajectory {
 
 type TextMesh = THREE.Mesh & {
   fillOpacity?: number;
+  outlineOpacity?: number;
   textRenderInfo?: {
     blockBounds?: [number, number, number, number];
   };
@@ -145,6 +146,7 @@ function WordMeshItem({
 
     group.scale.setScalar(scale);
     textObj.fillOpacity = opacity;
+    textObj.outlineOpacity = opacity;
     textObj.renderOrder = 6;
   });
 
@@ -155,7 +157,10 @@ function WordMeshItem({
         renderOrder={6}
         font={traj.spec.isMetric ? PLAYFAIR_REGULAR_WOFF : PLAYFAIR_BOLD_WOFF}
         fontSize={WORD_BASE_FONT_SIZE}
-        color={traj.spec.sizeTier === 0 ? PALETTE.highlight : PALETTE.gold}
+        color={PALETTE.gold}
+        outlineColor={PALETTE.void}
+        outlineWidth="0.05em"
+        outlineOpacity={1}
         anchorX="center"
         anchorY="middle"
         letterSpacing={traj.spec.isMetric ? 0.08 : 0.01}

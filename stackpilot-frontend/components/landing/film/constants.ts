@@ -268,7 +268,7 @@ export function getWordTierScale(sizeTier: WordSizeTier): number {
 }
 
 export function getWordTierOpacity(sizeTier: WordSizeTier): number {
-  return sizeTier === 2 ? 0.7 : 1.0;
+  return sizeTier === 2 ? 1.0 : 1.0;
 }
 
 export interface KeywordSpec {
