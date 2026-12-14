@@ -945,7 +945,7 @@ export function evaluateDoorLeafClearance(
     const t = lenSq > 1e-6 ? THREE.MathUtils.clamp((apx * abx + apz * abz) / lenSq, 0, 1) : 0;
     const cx = ax + t * abx;
     const cz = az + t * abz;
-    const dist = Math.hypot(pos.x - cx, pos.z - cz);
+    const dist = Math.max(0, Math.hypot(pos.x - cx, pos.z - cz) - 0.14);
 
     if (dist < minDist) {
       minDist = dist;
