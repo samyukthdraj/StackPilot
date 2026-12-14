@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
+import { FILM_ANCHOR_PROGRESS } from "./film/constants";
 import { attachMagneticButtons } from "./magnetic";
 
 interface PremiumNavbarProps {
@@ -127,7 +128,10 @@ export function PremiumNavbar({
       const filmEl = document.getElementById("how-it-works");
       if (filmFull && filmEl) {
         const maxTravel = Math.max(0, filmEl.offsetHeight - window.innerHeight);
-        scrollTo(filmEl.offsetTop + maxTravel * 0.74, { duration: 1.8 });
+        scrollTo(
+          filmEl.offsetTop + maxTravel * FILM_ANCHOR_PROGRESS.features,
+          { duration: 1.8 },
+        );
       } else {
         scrollTo("#features", { duration: 1.8 });
       }

@@ -5,7 +5,9 @@ export type ShotId =
   | "S3_MATCH"
   | "S4_DOOR"
   | "S5_HALL"
-  | "S6_EXIT";
+  | "S6_FACTS"
+  | "S7_DUSK_CTA"
+  | "S8_END_CARD";
 
 export interface FilmState {
   progress: number;
@@ -24,9 +26,14 @@ export interface FilmState {
   bgWarmth: number;
   voidDustOpacity: number;
   hallMoteOpacity: number;
+  duskDustOpacity: number;
   station1Progress: number;
   station2Progress: number;
   station3Progress: number;
+  factsProgress: number;
+  factsCountProgress: number;
+  returnSheetOpacity: number;
+  returnSheetFloat: number;
   heroOverlayOpacity: number;
   scrollCueOpacity: number;
   chapter01Opacity: number;
@@ -35,6 +42,10 @@ export interface FilmState {
   hall01Opacity: number;
   hall02Opacity: number;
   hall03Opacity: number;
+  factsOverlayOpacity: number;
+  ctaOverlayOpacity: number;
+  endCardOpacity: number;
+  endCardProgress: number;
   navTheme: "dark" | "light";
 }
 
@@ -56,9 +67,14 @@ export function createDefaultState(): FilmState {
     bgWarmth: 0,
     voidDustOpacity: 1,
     hallMoteOpacity: 0,
+    duskDustOpacity: 0,
     station1Progress: 0,
     station2Progress: 0,
     station3Progress: 0,
+    factsProgress: 0,
+    factsCountProgress: 0,
+    returnSheetOpacity: 0,
+    returnSheetFloat: 0,
     heroOverlayOpacity: 1,
     scrollCueOpacity: 1,
     chapter01Opacity: 0,
@@ -67,6 +83,10 @@ export function createDefaultState(): FilmState {
     hall01Opacity: 0,
     hall02Opacity: 0,
     hall03Opacity: 0,
+    factsOverlayOpacity: 0,
+    ctaOverlayOpacity: 0,
+    endCardOpacity: 0,
+    endCardProgress: 0,
     navTheme: "dark",
   };
 }
@@ -89,13 +109,15 @@ export function createSeededRng(seed: number): () => number {
 }
 
 export function getShotIdForProgress(p: number): ShotId {
-  if (p < 0.025) return "S0_HERO";
-  if (p < 0.185) return "S1_LIFT";
-  if (p < 0.34) return "S2_SCORE";
-  if (p < 0.52) return "S3_MATCH";
-  if (p < 0.675) return "S4_DOOR";
-  if (p < 0.96) return "S5_HALL";
-  return "S6_EXIT";
+  if (p < 0.02) return "S0_HERO";
+  if (p < 0.152) return "S1_LIFT";
+  if (p < 0.258) return "S2_SCORE";
+  if (p < 0.41) return "S3_MATCH";
+  if (p < 0.513) return "S4_DOOR";
+  if (p < 0.746) return "S5_HALL";
+  if (p < 0.824) return "S6_FACTS";
+  if (p < 0.924) return "S7_DUSK_CTA";
+  return "S8_END_CARD";
 }
 
 export function getShotLabel(shot: ShotId): string {
@@ -112,7 +134,11 @@ export function getShotLabel(shot: ShotId): string {
       return "S4 Door";
     case "S5_HALL":
       return "S5 Hall";
-    case "S6_EXIT":
-      return "S6 Exit";
+    case "S6_FACTS":
+      return "S6 Facts";
+    case "S7_DUSK_CTA":
+      return "S7 Dusk CTA";
+    case "S8_END_CARD":
+      return "S8 End Card";
   }
 }

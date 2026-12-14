@@ -13,10 +13,12 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
 import {
+  FILM_ANCHOR_PROGRESS,
   FILM_DAMP_LAMBDA,
   FULL_FILM_WRAPPER_SVH,
   M1_MAX_PROGRESS,
   NAV_FLIP_PROGRESS,
+  NAV_UNFLIP_PROGRESS,
   type QualityTier,
 } from "./constants";
 import { getFilmCameraPath, type SpeedSample } from "./camera-path";
@@ -151,6 +153,11 @@ export function WordsMatterFilm({
     hall01: null,
     hall02: null,
     hall03: null,
+    facts: null,
+    cta: null,
+    endCard: null,
+    endRule: null,
+    syncFactsCount: () => {},
   });
 
   const { prefersReducedMotion, scrollTo } = useMotion();
@@ -246,11 +253,15 @@ export function WordsMatterFilm({
         ? window.scrollY >
           wrapper.offsetTop + wrapper.offsetHeight - window.innerHeight + 20
         : false;
+      const isCreamFilmZone = p >= NAV_FLIP_PROGRESS && p < NAV_UNFLIP_PROGRESS;
       const forcedTheme = pastFilmBottom
         ? ""
-        : p >= NAV_FLIP_PROGRESS
+        : isCreamFilmZone
           ? "cream"
           : "dark";
+      if (wrapper) {
+        wrapper.dataset.cursorTheme = isCreamFilmZone ? "light" : "dark";
+      }
       rootEl.dataset.filmActive = "true";
       rootEl.dataset.filmFull = "true";
       rootEl.dataset.filmProgress = p.toFixed(4);
@@ -281,8 +292,21 @@ export function WordsMatterFilm({
 
   const syncDomOverlays = useCallback(
     (s: FilmState) => {
-      const { hero, scrollCue, ch01, ch02, ch03, hall01, hall02, hall03 } =
-        overlayElementsRef.current;
+      const {
+        hero,
+        scrollCue,
+        ch01,
+        ch02,
+        ch03,
+        hall01,
+        hall02,
+        hall03,
+        facts,
+        cta,
+        endCard,
+        endRule,
+        syncFactsCount,
+      } = overlayElementsRef.current;
       if (hero) {
         hero.style.opacity = String(s.heroOverlayOpacity);
         hero.style.transform = `translate3d(0, ${((1 - s.heroOverlayOpacity) * -28).toFixed(2)}px, 0)`;
@@ -297,6 +321,22 @@ export function WordsMatterFilm({
       if (hall01) hall01.style.opacity = String(s.hall01Opacity);
       if (hall02) hall02.style.opacity = String(s.hall02Opacity);
       if (hall03) hall03.style.opacity = String(s.hall03Opacity);
+      if (facts) {
+        facts.style.opacity = String(s.factsOverlayOpacity);
+        syncFactsCount(s.factsCountProgress);
+      }
+      if (cta) {
+        cta.style.opacity = String(s.ctaOverlayOpacity);
+        cta.style.transform = `translate3d(0, ${((1 - s.ctaOverlayOpacity) * 16).toFixed(2)}px, 0)`;
+        cta.style.pointerEvents = s.ctaOverlayOpacity > 0.15 ? "auto" : "none";
+      }
+      if (endCard) {
+        endCard.style.opacity = String(s.endCardOpacity);
+        endCard.style.pointerEvents = s.endCardOpacity > 0.15 ? "auto" : "none";
+      }
+      if (endRule) {
+        endRule.style.transform = `scaleX(${(0.35 + 0.65 * s.endCardProgress).toFixed(4)})`;
+      }
 
       syncFilmNavbarLock(s.progress);
 
@@ -549,24 +589,73 @@ export function WordsMatterFilm({
     }
   }, []);
 
+  const scrollToFilmProgress = useCallback(
+    (targetProgress: number, duration = 1.8) => {
+      const el = wrapperRef.current;
+      if (!el) return;
+      const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
+      scrollTo(el.offsetTop + maxScroll * targetProgress, { duration });
+    },
+    [scrollTo],
+  );
+
   const handleSeeHowItWorks = useCallback(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
-    const targetY = el.offsetTop + maxScroll * 0.105;
-    scrollTo(targetY, { duration: 1.5 });
-  }, [scrollTo]);
+    scrollToFilmProgress(FILM_ANCHOR_PROGRESS.howItWorks, 1.5);
+  }, [scrollToFilmProgress]);
 
   const handleJumpToStation1 = useCallback(() => {
-    const el = wrapperRef.current;
-    if (!el) {
+    if (!wrapperRef.current) {
       onSkipToFeatures();
       return;
     }
-    const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
-    const targetY = el.offsetTop + maxScroll * 0.74;
-    scrollTo(targetY, { duration: 1.8 });
-  }, [onSkipToFeatures, scrollTo]);
+    scrollToFilmProgress(FILM_ANCHOR_PROGRESS.features, 1.8);
+  }, [onSkipToFeatures, scrollToFilmProgress]);
+
+  const handleJumpToGetStarted = useCallback(() => {
+    scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.8);
+  }, [scrollToFilmProgress]);
+
+  const handleFocusCta = useCallback(() => {
+    const p = smoothProgressRef.current;
+    if (p < 0.875 || p > 0.918) {
+      scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.0);
+    }
+  }, [scrollToFilmProgress]);
+
+  const handleFocusEndCard = useCallback(() => {
+    if (smoothProgressRef.current < 0.938) {
+      scrollToFilmProgress(0.97, 1.0);
+    }
+  }, [scrollToFilmProgress]);
+
+  const handleBackToTop = useCallback(() => {
+    scrollTo(0, { duration: 1.8 });
+  }, [scrollTo]);
+
+  useEffect(() => {
+    if (fallbackReason || typeof window === "undefined") return;
+    const handleHashJump = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash === "#features") {
+        scrollToFilmProgress(FILM_ANCHOR_PROGRESS.features, 1.8);
+      } else if (
+        hash === "#get-started" ||
+        hash === "#cta" ||
+        hash === "#scan-resume"
+      ) {
+        scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.8);
+      } else if (hash === "#how-it-works") {
+        scrollToFilmProgress(FILM_ANCHOR_PROGRESS.howItWorks, 1.5);
+      }
+    };
+
+    const rafId = requestAnimationFrame(handleHashJump);
+    window.addEventListener("hashchange", handleHashJump);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("hashchange", handleHashJump);
+    };
+  }, [fallbackReason, scrollToFilmProgress]);
 
   if (fallbackReason) {
     return (
@@ -622,6 +711,10 @@ export function WordsMatterFilm({
           onGetStarted={onGetStarted}
           onSeeHowItWorks={handleSeeHowItWorks}
           onSkipToFeatures={handleJumpToStation1}
+          onSkipToGetStarted={handleJumpToGetStarted}
+          onFocusCta={handleFocusCta}
+          onFocusEndCard={handleFocusEndCard}
+          onBackToTop={handleBackToTop}
         />
 
         {debugMode && (

@@ -9,9 +9,9 @@ export const PALETTE = {
   missingRed: "#d4533b",
 } as const;
 
-export const FULL_FILM_TRAVEL_SVH = 800;
-export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH;
-export const M1_MAX_PROGRESS = 0.34;
+export const FULL_FILM_TRAVEL_SVH = 1000;
+export const FULL_FILM_WRAPPER_SVH = 100 + FULL_FILM_TRAVEL_SVH; // 1100svh
+export const M1_MAX_PROGRESS = 0.258;
 export const M1_WRAPPER_HEIGHT_SVH = Math.round(
   100 + FULL_FILM_TRAVEL_SVH * M1_MAX_PROGRESS,
 );
@@ -19,8 +19,18 @@ export const M1_WRAPPER_HEIGHT_SVH = Math.round(
 /** Single-layer exponential damping constant (14 -> ~167ms 60Hz settle). */
 export const FILM_DAMP_LAMBDA = 14;
 
-/** Scroll progress where transparent dark navbar flips to cream (measured safe >=4.5:1 both directions). */
-export const NAV_FLIP_PROGRESS = 0.61;
+/** Scroll progress where transparent dark navbar flips to cream (S4 door threshold). */
+export const NAV_FLIP_PROGRESS = 0.464;
+
+/** Scroll progress where cream navbar flips back to transparent dark (S7 dusk settle). */
+export const NAV_UNFLIP_PROGRESS = 0.856;
+
+export const FILM_ANCHOR_PROGRESS = {
+  howItWorks: 0.085,
+  features: 0.562,
+  facts: 0.798,
+  getStarted: 0.896,
+} as const;
 
 export const PLAYFAIR_REGULAR_WOFF =
   "/fonts/playfair-display-latin-400-normal.woff";
@@ -184,7 +194,13 @@ export const STATION_ANCHOR_X = {
   station1: 15.0,
   station2: 15.0 + HALL_STATION_PITCH,
   station3: 15.0 + HALL_STATION_PITCH * 2,
+  station4: 15.0 + HALL_STATION_PITCH * 3,
 } as const;
+
+export const RETURN_SHEET_CENTER: readonly [number, number, number] = [
+  39.5, 9.2, -10.2,
+];
+export const CTA_CAMERA_Z = -3.25;
 
 export interface JobWallSheetSpec {
   id: number;

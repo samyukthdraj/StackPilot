@@ -65,12 +65,18 @@ interface CreamHallProps {
   onTextSync: () => void;
 }
 
+const _creamColor = new THREE.Color(PALETTE.cream);
+const _voidColor = new THREE.Color(PALETTE.void);
+const _hallSurfaceColor = new THREE.Color(PALETTE.cream);
+
 export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
   const s1SegRefs = useRef<Array<THREE.Mesh | null>>([]);
   const s2BarRefs = useRef<Array<THREE.Mesh | null>>([]);
   const s3GroupRef = useRef<THREE.Group>(null);
   const s3StatusDotRef = useRef<THREE.Mesh>(null);
+  const s4BarRef = useRef<THREE.Mesh>(null);
   const hairlineRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const wallMatRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
 
   // 6-segment proportional ring geometries (40/20/15/10/10/5%)
   const ringGeometries = useMemo(() => createRingSegmentGeometries(), []);
@@ -138,6 +144,22 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
     if (s3StatusDotRef.current) {
       s3StatusDotRef.current.position.x = THREE.MathUtils.lerp(-1.05, 1.05, s3);
     }
+
+    // Station 4 Bay Facts progress bar indicator along bottom baseline
+    if (s4BarRef.current) {
+      const f = THREE.MathUtils.clamp(state.factsProgress, 0, 1);
+      const w = Math.max(0.08, 3.0 * f);
+      s4BarRef.current.scale.x = w;
+      s4BarRef.current.position.x = -1.5 + w * 0.5;
+    }
+
+    // Strict #f5f0e8 during Hall & Facts (bgWarmth >= 0.99); dusk dim smoothly only on climb out (S7)
+    const wallWarmth =
+      state.progress >= 0.824 ? THREE.MathUtils.clamp(state.bgWarmth, 0, 1) : 1;
+    _hallSurfaceColor.copy(_voidColor).lerp(_creamColor, wallWarmth);
+    wallMatRefs.current.forEach((mat) => {
+      if (mat) mat.color.copy(_hallSurfaceColor);
+    });
   });
 
   const hairlineXs = [
@@ -145,6 +167,7 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
     STATION_ANCHOR_X.station1 + HALL_STATION_PITCH * 0.5,
     STATION_ANCHOR_X.station2 + HALL_STATION_PITCH * 0.5,
     STATION_ANCHOR_X.station3 + HALL_STATION_PITCH * 0.5,
+    STATION_ANCHOR_X.station4 + HALL_STATION_PITCH * 0.5,
   ];
 
   const handleTitleSync = () => {
@@ -154,30 +177,55 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
   return (
     <group>
       {/* Always-present unlit #f5f0e8 architectural room geometry behind Door */}
-      {/* Back specimen wall */}
-      <mesh position={[19.5, 0, HALL_WALL_Z]}>
-        <planeGeometry args={[32, 16]} />
-        <meshBasicMaterial color={PALETTE.cream} />
+      {/* Back specimen wall (strictly bounded floor -3.4 to ceiling +4.4) */}
+      <mesh position={[21.5, 0.5, HALL_WALL_Z]}>
+        <planeGeometry args={[36, 7.8]} />
+        <meshBasicMaterial
+          ref={(el) => {
+            wallMatRefs.current[0] = el;
+          }}
+          color={PALETTE.cream}
+        />
       </mesh>
       {/* Floor */}
-      <mesh position={[19.5, -3.4, -14.2]} rotation={[-Math.PI * 0.5, 0, 0]}>
-        <planeGeometry args={[34, 14]} />
-        <meshBasicMaterial color={PALETTE.cream} />
+      <mesh position={[21.5, -3.4, -14.2]} rotation={[-Math.PI * 0.5, 0, 0]}>
+        <planeGeometry args={[38, 14]} />
+        <meshBasicMaterial
+          ref={(el) => {
+            wallMatRefs.current[1] = el;
+          }}
+          color={PALETTE.cream}
+        />
       </mesh>
       {/* Ceiling */}
-      <mesh position={[19.5, 4.4, -14.2]} rotation={[Math.PI * 0.5, 0, 0]}>
-        <planeGeometry args={[34, 14]} />
-        <meshBasicMaterial color={PALETTE.cream} />
+      <mesh position={[21.5, 4.4, -14.2]} rotation={[Math.PI * 0.5, 0, 0]}>
+        <planeGeometry args={[38, 14]} />
+        <meshBasicMaterial
+          ref={(el) => {
+            wallMatRefs.current[2] = el;
+          }}
+          color={PALETTE.cream}
+        />
       </mesh>
       {/* Left closing hall return wall */}
-      <mesh position={[5.8, 0, -14.2]} rotation={[0, Math.PI * 0.5, 0]}>
-        <planeGeometry args={[14, 16]} />
-        <meshBasicMaterial color={PALETTE.cream} />
+      <mesh position={[5.8, 0.5, -14.2]} rotation={[0, Math.PI * 0.5, 0]}>
+        <planeGeometry args={[14, 7.8]} />
+        <meshBasicMaterial
+          ref={(el) => {
+            wallMatRefs.current[3] = el;
+          }}
+          color={PALETTE.cream}
+        />
       </mesh>
       {/* Right closing hall return wall */}
-      <mesh position={[33.5, 0, -14.2]} rotation={[0, -Math.PI * 0.5, 0]}>
-        <planeGeometry args={[14, 16]} />
-        <meshBasicMaterial color={PALETTE.cream} />
+      <mesh position={[34.5, 0.5, -14.2]} rotation={[0, -Math.PI * 0.5, 0]}>
+        <planeGeometry args={[14, 7.8]} />
+        <meshBasicMaterial
+          ref={(el) => {
+            wallMatRefs.current[4] = el;
+          }}
+          color={PALETTE.cream}
+        />
       </mesh>
 
       {/* Vertical 1 CSS px hairline station dividers */}
@@ -418,6 +466,18 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
             </Text>
           ))}
         </group>
+      </group>
+
+      {/* BAY 4: S6 FACTS (architectural hairline progress rail matching Hall framing) */}
+      <group position={[STATION_ANCHOR_X.station4, 0, HALL_WALL_Z + 0.08]}>
+        <mesh position={[0, -1.25, 0]}>
+          <planeGeometry args={[3.0, 0.012]} />
+          <meshBasicMaterial color={PALETTE.void} transparent opacity={0.16} />
+        </mesh>
+        <mesh ref={s4BarRef} position={[0, -1.25, 0.01]}>
+          <planeGeometry args={[1, 0.022]} />
+          <meshBasicMaterial color={PALETTE.mutedGold} />
+        </mesh>
       </group>
     </group>
   );

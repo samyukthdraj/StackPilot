@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import {
+  CTA_CAMERA_Z,
   HALL_CAMERA_Z,
   HALL_WALL_Z,
   JOB_WALL_CENTER_X,
+  RETURN_SHEET_CENTER,
   STATION_ANCHOR_X,
 } from "./constants";
 
@@ -21,7 +23,9 @@ export type WaypointName =
   | "hallEntry"
   | "station1"
   | "station2"
-  | "station3";
+  | "station3"
+  | "station4"
+  | "ctaDusk";
 
 export interface ComputedWaypoint {
   name: WaypointName;
@@ -155,6 +159,16 @@ export function getFilmCameraPath(): FilmCameraPath {
     0.0,
     HALL_CAMERA_Z,
   );
+  const pStation4 = new THREE.Vector3(
+    STATION_ANCHOR_X.station4,
+    0.0,
+    HALL_CAMERA_Z,
+  );
+  const pCtaDusk = new THREE.Vector3(
+    RETURN_SHEET_CENTER[0],
+    RETURN_SHEET_CENTER[1],
+    CTA_CAMERA_Z,
+  );
 
   // Segment 1: Void approach spline collinear along -Z into the corner
   const voidSpline = new THREE.CatmullRomCurve3(
@@ -184,24 +198,34 @@ export function getFilmCameraPath(): FilmCameraPath {
     0.0,
   );
 
-  // Segment 3: Straight lateral truck line through Stations 1, 2, ending at Station 3
-  const hallLine = new THREE.LineCurve3(pCornerEnd, pStation3);
+  // Segment 3: Straight lateral truck line through Stations 1, 2, 3 and Bay 4 Facts
+  const hallLine = new THREE.LineCurve3(pCornerEnd, pStation4);
+
+  // Segment 4: Smooth C1 cubic Bezier arc climbing out of Hall above ceiling before pulling back into Dusk CTA
+  const duskArc = new THREE.CubicBezierCurve3(
+    pStation4,
+    new THREE.Vector3(STATION_ANCHOR_X.station4 + 4.8, 0.0, HALL_CAMERA_Z),
+    new THREE.Vector3(38.8, 5.2, -11.4),
+    pCtaDusk,
+  );
 
   const curvePath = new THREE.CurvePath<THREE.Vector3>();
   curvePath.add(voidSpline);
   curvePath.add(cornerArc);
   curvePath.add(hallLine);
+  curvePath.add(duskArc);
 
   const lenVoid = voidSpline.getLength();
   const lenArc = cornerArc.getLength();
   const lenHall = hallLine.getLength();
-  const totalLength = lenVoid + lenArc + lenHall;
+  const lenDusk = duskArc.getLength();
+  const totalLength = lenVoid + lenArc + lenHall + lenDusk;
 
   const toGlobalUVoid = (target: THREE.Vector3) =>
     (findBestUOnSubCurve(voidSpline, target) * lenVoid) / totalLength;
 
   const toGlobalUHall = (stationX: number) => {
-    const hallRatio = (stationX - pCornerEnd.x) / (pStation3.x - pCornerEnd.x);
+    const hallRatio = (stationX - pCornerEnd.x) / (pStation4.x - pCornerEnd.x);
     return (lenVoid + lenArc + hallRatio * lenHall) / totalLength;
   };
 
@@ -219,87 +243,103 @@ export function getFilmCameraPath(): FilmCameraPath {
     },
     {
       name: "heroEnd",
-      progress: 0.025,
+      progress: 0.02,
       u: toGlobalUVoid(pHeroEnd),
       lookAt: new THREE.Vector3(-0.2, -0.03, 0.0),
     },
     {
       name: "lift",
-      progress: 0.105,
+      progress: 0.085,
       u: toGlobalUVoid(pLift),
       lookAt: new THREE.Vector3(-0.08, 0.0, 0.0),
     },
     {
       name: "liftEnd",
-      progress: 0.2,
+      progress: 0.152,
       u: toGlobalUVoid(pLiftEnd),
       lookAt: new THREE.Vector3(0.05, 0.02, 0.0),
     },
     {
       name: "score",
-      progress: 0.27,
+      progress: 0.205,
       u: toGlobalUVoid(pScore),
       lookAt: new THREE.Vector3(4.95, 0.0, -1.2),
     },
     {
       name: "scoreEnd",
-      progress: 0.34,
+      progress: 0.258,
       u: toGlobalUVoid(pScoreEnd),
       lookAt: new THREE.Vector3(5.1, -0.02, -1.2),
     },
     {
       name: "match",
-      progress: 0.43,
+      progress: 0.327,
       u: toGlobalUVoid(pMatch),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.05, -10.45),
     },
     {
       name: "doorApproach",
-      progress: 0.54,
+      progress: 0.41,
       u: toGlobalUVoid(pDoorApproach),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -12.8),
     },
     {
       name: "dwellStart",
-      progress: 0.605,
+      progress: 0.459,
       u: toGlobalUVoid(pDwellStart),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, -15.4),
     },
     {
       name: "threshold",
-      progress: 0.62,
+      progress: 0.4712,
       u: toGlobalUVoid(pThreshold),
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X, 0.0, HALL_WALL_Z),
     },
     {
       name: "dwellEnd",
-      progress: 0.635,
+      progress: 0.483,
       u: lenVoid / totalLength,
       lookAt: new THREE.Vector3(JOB_WALL_CENTER_X + 0.5, 0.0, HALL_WALL_Z),
     },
     {
       name: "hallEntry",
-      progress: 0.675,
+      progress: 0.513,
       u: (lenVoid + lenArc) / totalLength,
       lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station1",
-      progress: 0.74,
+      progress: 0.562,
       u: toGlobalUHall(pStation1.x),
       lookAt: new THREE.Vector3(pStation1.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station2",
-      progress: 0.85,
+      progress: 0.646,
       u: toGlobalUHall(pStation2.x),
       lookAt: new THREE.Vector3(pStation2.x, 0.0, HALL_WALL_Z),
     },
     {
       name: "station3",
-      progress: 0.94,
-      u: 1.0,
+      progress: 0.714,
+      u: toGlobalUHall(pStation3.x),
       lookAt: new THREE.Vector3(pStation3.x, 0.0, HALL_WALL_Z),
+    },
+    {
+      name: "station4",
+      progress: 0.798,
+      u: (lenVoid + lenArc + lenHall) / totalLength,
+      lookAt: new THREE.Vector3(pStation4.x, 0.0, HALL_WALL_Z),
+    },
+    {
+      name: "ctaDusk",
+      progress: 0.896,
+      u: (lenVoid + lenArc + lenHall + lenDusk) / totalLength,
+      lookAt: new THREE.Vector3(
+        RETURN_SHEET_CENTER[0],
+        RETURN_SHEET_CENTER[1],
+        RETURN_SHEET_CENTER[2],
+      ),
     },
   ];
 
@@ -323,19 +363,37 @@ export function getFilmCameraPath(): FilmCameraPath {
     0.5,
   );
 
+  const duskMidU = (lenVoid + lenArc + lenHall + lenDusk * 0.42) / totalLength;
+  const duskMidLook = new THREE.Vector3(38.2, 4.6, -12.0);
+  const st4Waypoint = waypoints[waypoints.length - 2];
+  const ctaWaypoint = waypoints[waypoints.length - 1];
+
   const evaluateLookAt = (u: number, out = new THREE.Vector3()): THREE.Vector3 => {
     const clampedU = THREE.MathUtils.clamp(u, 0, 1);
-    for (let i = 0; i < waypoints.length - 1; i++) {
+    if (clampedU > st4Waypoint.u) {
+      if (clampedU <= duskMidU) {
+        const span = Math.max(1e-6, duskMidU - st4Waypoint.u);
+        const t = THREE.MathUtils.clamp((clampedU - st4Waypoint.u) / span, 0, 1);
+        const smoothT = t * t * (3 - 2 * t);
+        return out.copy(st4Waypoint.lookAt).lerp(duskMidLook, smoothT);
+      }
+      const span = Math.max(1e-6, ctaWaypoint.u - duskMidU);
+      const t = THREE.MathUtils.clamp((clampedU - duskMidU) / span, 0, 1);
+      const smoothT = t * t * (3 - 2 * t);
+      return out.copy(duskMidLook).lerp(ctaWaypoint.lookAt, smoothT);
+    }
+
+    for (let i = 0; i < waypoints.length - 2; i++) {
       const a = waypoints[i];
       const b = waypoints[i + 1];
-      if (clampedU <= b.u || i === waypoints.length - 2) {
+      if (clampedU <= b.u || i === waypoints.length - 3) {
         const span = b.u - a.u;
         const localT = span > 1e-6 ? THREE.MathUtils.clamp((clampedU - a.u) / span, 0, 1) : 0;
         const smoothT = localT * localT * (3 - 2 * localT);
         return out.copy(a.lookAt).lerp(b.lookAt, smoothT);
       }
     }
-    return out.copy(waypoints[waypoints.length - 1].lookAt);
+    return out.copy(ctaWaypoint.lookAt);
   };
 
   cachedFilmPath = {
@@ -356,18 +414,18 @@ export function runCameraPathAssertions(
   const { curvePath, waypointMap } = getFilmCameraPath();
   const warnings: string[] = [];
 
-  const uAtThreshold = sampleCameraU(0.62);
+  const uAtThreshold = sampleCameraU(0.4712);
   const posThreshold = curvePath.getPointAt(uAtThreshold);
   if (Math.abs(posThreshold.z - DOOR_THRESHOLD_Z) > 0.05) {
     warnings.push(
-      `Threshold Z mismatch at p=0.62: got ${posThreshold.z.toFixed(3)}, expected ${DOOR_THRESHOLD_Z}`,
+      `Threshold Z mismatch at p=0.4712: got ${posThreshold.z.toFixed(3)}, expected ${DOOR_THRESHOLD_Z}`,
     );
   }
 
   const speedBefore =
-    (sampleCameraU(0.6) - sampleCameraU(0.56)) / (0.6 - 0.56);
+    (sampleCameraU(0.456) - sampleCameraU(0.425)) / (0.456 - 0.425);
   const speedAtDwell =
-    (sampleCameraU(0.635) - sampleCameraU(0.605)) / (0.635 - 0.605);
+    (sampleCameraU(0.483) - sampleCameraU(0.459)) / (0.483 - 0.459);
   if (speedAtDwell >= speedBefore) {
     warnings.push(
       `Threshold dwell speed (${speedAtDwell.toFixed(3)}) is not lower than approach speed (${speedBefore.toFixed(3)})`,
@@ -375,9 +433,12 @@ export function runCameraPathAssertions(
   }
 
   const holdChecks: Array<[string, number, number]> = [
-    ["Station 1", 0.74, waypointMap.station1.position.x],
-    ["Station 2", 0.85, waypointMap.station2.position.x],
-    ["Station 3", 0.94, waypointMap.station3.position.x],
+    ["Station 1", 0.562, waypointMap.station1.position.x],
+    ["Station 2", 0.646, waypointMap.station2.position.x],
+    ["Station 3", 0.714, waypointMap.station3.position.x],
+    ["Station 4 Facts", 0.798, waypointMap.station4.position.x],
+    ["CTA Dusk", 0.896, waypointMap.ctaDusk.position.x],
+    ["End Card", 0.97, waypointMap.ctaDusk.position.x],
   ];
 
   holdChecks.forEach(([label, p, expectedX]) => {

@@ -7,7 +7,7 @@ import { TIER_CONFIG, type QualityTier } from "./constants";
 import { getFilmCameraPath } from "./camera-path";
 import { CameraRig } from "./camera-rig";
 import { ExposureRig } from "./exposure";
-import { SampleSheet } from "./sheet";
+import { ReturnSheet, SampleSheet } from "./sheet";
 import { FloatingWords } from "./words";
 import { WeightedColumns } from "./columns";
 import { JobWall } from "./job-wall";
@@ -234,7 +234,12 @@ function DemandBridge({
       if (dbW > 0 && dbH > 0) {
         const px = pixelBufRef.current;
 
-        if (onSheetBrightnessSample && stateRef.current.progress <= 0.1) {
+        if (
+          onSheetBrightnessSample &&
+          (stateRef.current.progress <= 0.08 ||
+            (stateRef.current.progress >= 0.87 &&
+              stateRef.current.progress <= 0.92))
+        ) {
           let bestLum = -1;
           let bestR = 0;
           let bestG = 0;
@@ -266,7 +271,11 @@ function DemandBridge({
           });
         }
 
-        if (onHallSurfaceSample && stateRef.current.progress >= 0.67) {
+        if (
+          onHallSurfaceSample &&
+          stateRef.current.progress >= 0.51 &&
+          stateRef.current.progress <= 0.822
+        ) {
           glCtx.readPixels(
             Math.floor(dbW * 0.72),
             Math.floor(dbH * 0.42),
@@ -470,6 +479,11 @@ export function FilmStage({
             <JobWall stateRef={stateRef} tier={tier} />
             <DoorPortal stateRef={stateRef} tier={tier} />
             <CreamHall stateRef={stateRef} onTextSync={handleTextSync} />
+            <ReturnSheet
+              stateRef={stateRef}
+              prefersReducedMotion={prefersReducedMotion}
+              tier={tier}
+            />
             <VoidDust
               stateRef={stateRef}
               tier={tier}

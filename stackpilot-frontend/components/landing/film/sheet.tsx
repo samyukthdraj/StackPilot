@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import {
   KEYWORD_SPECS,
   PALETTE,
+  RETURN_SHEET_CENTER,
   SHEET_BASE_ROTATION,
   SHEET_CENTER,
   SHEET_HEIGHT,
@@ -301,6 +302,203 @@ export function SampleSheet({
 
       <mesh ref={scanRef} visible={false} renderOrder={2} position={[0, 0, 0.035]}>
         <planeGeometry args={[SHEET_WIDTH * 1.08, 0.3]} />
+        <meshBasicMaterial
+          ref={scanMatRef}
+          map={scanTexture}
+          transparent
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function createReturnSheetTexture(
+  width: number,
+  height: number,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.save();
+    ctx.scale(width / BASE_W, height / BASE_H);
+
+    // Matte #f5f0e8 cream sheet
+    const paperGrad = ctx.createLinearGradient(0, 0, BASE_W, BASE_H);
+    paperGrad.addColorStop(0.0, "#f5f0e8");
+    paperGrad.addColorStop(0.7, "#f5f0e8");
+    paperGrad.addColorStop(1.0, "#ece4d6");
+    ctx.fillStyle = paperGrad;
+    ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+    // Crisp outer paper border
+    ctx.strokeStyle = "rgba(13, 13, 13, 0.14)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(42, 42, BASE_W - 84, BASE_H - 84);
+
+    // Dashed gold upload outline in center
+    const boxX = 110;
+    const boxY = 180;
+    const boxW = BASE_W - 220;
+    const boxH = BASE_H - 360;
+
+    ctx.save();
+    ctx.setLineDash([20, 14]);
+    ctx.strokeStyle = PALETTE.mutedGold;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+    ctx.setLineDash([20, 14]);
+    ctx.lineDashOffset = 1;
+    ctx.strokeStyle = "rgba(245, 200, 66, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6);
+    ctx.restore();
+
+    // Minimal centered label "Your resume"
+    ctx.fillStyle = PALETTE.void;
+    ctx.font = "900 54px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Your resume", BASE_W * 0.5, BASE_H * 0.47);
+
+    ctx.fillStyle = PALETTE.mutedGold;
+    ctx.font = "600 16px monospace";
+    ctx.fillText("DROP PDF UP TO 5MB", BASE_W * 0.5, BASE_H * 0.53);
+
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function ReturnSheet({
+  stateRef,
+  prefersReducedMotion,
+  tier,
+}: SampleSheetProps) {
+  const gl = useThree((s) => s.gl);
+  const groupRef = useRef<THREE.Group>(null);
+  const sheetMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const scanRef = useRef<THREE.Mesh>(null);
+  const scanMatRef = useRef<THREE.MeshBasicMaterial>(null);
+
+  const [rawW, rawH] = TIER_CONFIG[tier].sheetTexture;
+  const texW = Math.min(1024, rawW);
+  const texH = Math.min(1400, rawH);
+  const anisotropy = Math.min(16, gl.capabilities.getMaxAnisotropy());
+
+  const sheetTexture = useMemo(
+    () => createReturnSheetTexture(texW, texH, anisotropy),
+    [texW, texH, anisotropy],
+  );
+  const scanTexture = useMemo(() => createScanGlowTexture(), []);
+
+  useEffect(() => {
+    return () => {
+      sheetTexture.dispose();
+      scanTexture.dispose();
+    };
+  }, [sheetTexture, scanTexture]);
+
+  useFrame(({ clock }) => {
+    const state = stateRef.current;
+    const group = groupRef.current;
+    const sheetMat = sheetMatRef.current;
+    const scanMesh = scanRef.current;
+    const scanMat = scanMatRef.current;
+    if (!group || !sheetMat || !scanMesh || !scanMat) return;
+
+    const visible = state.returnSheetOpacity > 0.005;
+    group.visible = visible;
+    if (!visible) return;
+
+    const t = clock.elapsedTime;
+    const idleFloat = prefersReducedMotion ? 0 : Math.sin(t * 1.1) * 0.036;
+    const idleRot = prefersReducedMotion ? 0 : Math.sin(t * 0.78) * 0.016;
+    // Subtle scroll-linked float & turntable settles inside right 58% safe zone
+    const scrollLift = (state.returnSheetFloat - 0.5) * 0.24;
+    const scrollYaw = (state.returnSheetFloat - 0.5) * 0.22;
+
+    group.position.set(
+      RETURN_SHEET_CENTER[0],
+      RETURN_SHEET_CENTER[1] + idleFloat + scrollLift,
+      RETURN_SHEET_CENTER[2],
+    );
+    group.rotation.set(
+      SHEET_BASE_ROTATION[0],
+      SHEET_BASE_ROTATION[1] + idleRot + scrollYaw,
+      SHEET_BASE_ROTATION[2],
+    );
+
+    const needsFade = state.returnSheetOpacity < 0.995;
+    if (sheetMat.transparent !== needsFade || sheetMat.depthWrite === needsFade) {
+      sheetMat.transparent = needsFade;
+      sheetMat.depthWrite = !needsFade;
+      sheetMat.needsUpdate = true;
+    }
+    sheetMat.opacity = state.returnSheetOpacity;
+
+    // Periodic ambient scan glint combined with scroll progress across S7
+    const cyclePos = t % 3.6;
+    const ambientGlintT = cyclePos <= 0.85 ? cyclePos / 0.85 : null;
+    const scanT =
+      ambientGlintT !== null && !prefersReducedMotion
+        ? ambientGlintT
+        : state.returnSheetFloat;
+    const showGlint = state.returnSheetOpacity > 0.05;
+    scanMesh.visible = showGlint;
+    if (showGlint) {
+      const y = THREE.MathUtils.lerp(
+        SHEET_HEIGHT * 0.36,
+        -SHEET_HEIGHT * 0.36,
+        scanT,
+      );
+      scanMesh.position.set(0, y, 0.035);
+      scanMat.opacity =
+        Math.max(0.32, Math.sin(scanT * Math.PI) ** 0.4) *
+        state.returnSheetOpacity *
+        0.72;
+    }
+  });
+
+  return (
+    <group
+      ref={groupRef}
+      visible={false}
+      position={[
+        RETURN_SHEET_CENTER[0],
+        RETURN_SHEET_CENTER[1],
+        RETURN_SHEET_CENTER[2],
+      ]}
+      rotation={[
+        SHEET_BASE_ROTATION[0],
+        SHEET_BASE_ROTATION[1],
+        SHEET_BASE_ROTATION[2],
+      ]}
+    >
+      <mesh renderOrder={1}>
+        <planeGeometry args={[SHEET_WIDTH, SHEET_HEIGHT]} />
+        <meshBasicMaterial
+          ref={sheetMatRef}
+          map={sheetTexture}
+          toneMapped={false}
+          transparent
+        />
+      </mesh>
+      <mesh ref={scanRef} visible={false} renderOrder={2} position={[0, 0, 0.035]}>
+        <planeGeometry args={[SHEET_WIDTH * 0.84, 0.24]} />
         <meshBasicMaterial
           ref={scanMatRef}
           map={scanTexture}

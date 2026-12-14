@@ -1,8 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { usePublicStats } from "@/lib/hooks/use-public-stats";
+import {
+  buildStatTiles,
+  formatStatTileValue,
+} from "@/lib/landing/public-stats-tiles";
 import { attachMagneticButtons } from "../magnetic";
 
 const HEADLINE_TEXT = "Elevate Your Developer Career with AI Intelligence";
@@ -17,6 +23,11 @@ export interface FilmOverlayElements {
   hall01: HTMLDivElement | null;
   hall02: HTMLDivElement | null;
   hall03: HTMLDivElement | null;
+  facts: HTMLDivElement | null;
+  cta: HTMLDivElement | null;
+  endCard: HTMLElement | null;
+  endRule: HTMLDivElement | null;
+  syncFactsCount: (ratio: number) => void;
 }
 
 interface FilmOverlayProps {
@@ -25,6 +36,10 @@ interface FilmOverlayProps {
   onGetStarted: () => void;
   onSeeHowItWorks: () => void;
   onSkipToFeatures: () => void;
+  onSkipToGetStarted: () => void;
+  onFocusCta: () => void;
+  onFocusEndCard: () => void;
+  onBackToTop: () => void;
 }
 
 export function FilmOverlay({
@@ -33,7 +48,15 @@ export function FilmOverlay({
   onGetStarted,
   onSeeHowItWorks,
   onSkipToFeatures,
+  onSkipToGetStarted,
+  onFocusCta,
+  onFocusEndCard,
+  onBackToTop,
 }: FilmOverlayProps) {
+  const { data: stats } = usePublicStats();
+  const tiles = useMemo(() => buildStatTiles(stats), [stats]);
+  const tilesRef = useRef(tiles);
+
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const heroElRef = useRef<HTMLDivElement>(null);
   const scrollCueRef = useRef<HTMLDivElement>(null);
@@ -43,6 +66,31 @@ export function FilmOverlay({
   const hall01ElRef = useRef<HTMLDivElement>(null);
   const hall02ElRef = useRef<HTMLDivElement>(null);
   const hall03ElRef = useRef<HTMLDivElement>(null);
+  const factsElRef = useRef<HTMLDivElement>(null);
+  const factsNumRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const ctaElRef = useRef<HTMLDivElement>(null);
+  const endCardElRef = useRef<HTMLElement>(null);
+  const endRuleElRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    tilesRef.current = tiles;
+  }, [tiles]);
+
+  const syncFactsCount = useCallback((ratio: number) => {
+    const activeTiles = tilesRef.current;
+    activeTiles.forEach((tile, idx) => {
+      const el = factsNumRefs.current[idx];
+      if (!el) return;
+      const formatted = formatStatTileValue(tile, ratio);
+      if (el.textContent !== formatted) {
+        el.textContent = formatted;
+      }
+    });
+  }, []);
+
+  const limitSummary = stats
+    ? `NO CREDIT CARD REQUIRED • FREE PLAN: ${stats.limits.dailyResumeScans} SCANS PER DAY`
+    : "NO CREDIT CARD REQUIRED • FREE PLAN WITH DAILY SCAN LIMITS";
 
   useEffect(() => {
     onRegisterElements({
@@ -54,6 +102,11 @@ export function FilmOverlay({
       hall01: hall01ElRef.current,
       hall02: hall02ElRef.current,
       hall03: hall03ElRef.current,
+      facts: factsElRef.current,
+      cta: ctaElRef.current,
+      endCard: endCardElRef.current,
+      endRule: endRuleElRef.current,
+      syncFactsCount,
     });
     return () => {
       onRegisterElements({
@@ -65,9 +118,14 @@ export function FilmOverlay({
         hall01: null,
         hall02: null,
         hall03: null,
+        facts: null,
+        cta: null,
+        endCard: null,
+        endRule: null,
+        syncFactsCount: () => {},
       });
     };
-  }, [onRegisterElements]);
+  }, [onRegisterElements, syncFactsCount, tiles]);
 
   useGSAP(
     () => {
@@ -173,11 +231,21 @@ export function FilmOverlay({
             >
               Skip to Features ↓
             </a>
+            <a
+              href="#get-started"
+              onClick={(e) => {
+                e.preventDefault();
+                onSkipToGetStarted();
+              }}
+              className="film-jump-link"
+            >
+              Get Started ↓
+            </a>
           </div>
         </div>
       </div>
 
-      {/* Hero Scroll Cue (fades out cleanly by p = 0.02) */}
+      {/* Hero Scroll Cue (fades out cleanly by p = 0.016) */}
       <div ref={scrollCueRef} className="film-scroll-cue" aria-hidden="true">
         <span className="film-scroll-cue-label">SCROLL</span>
         <span className="film-scroll-cue-track">
@@ -185,7 +253,7 @@ export function FilmOverlay({
         </span>
       </div>
 
-      {/* S1: Parse / Lift Chapter HUD (aria-hidden; FeaturesIndex provides single SR copy) */}
+      {/* S1: Parse / Lift Chapter HUD (aria-hidden; FeaturesIndex provides SR copy) */}
       <div
         ref={ch01ElRef}
         className="film-chapter-panel"
@@ -280,6 +348,171 @@ export function FilmOverlay({
           through Saved, Pending, and Applied statuses.
         </p>
       </div>
+
+      {/* S6 Facts Bay 4: 4 Hairline Fact Columns (cream hall continuity, no boxes) */}
+      <section
+        ref={factsElRef}
+        className="film-facts-bay"
+        style={{ opacity: 0 }}
+        aria-labelledby="film-facts-heading"
+      >
+        <div className="film-facts-inner">
+          <div className="film-facts-head">
+            <p className="film-chapter-eyebrow film-facts-eyebrow">
+              04 — VERIFIED PLATFORM FACTS
+            </p>
+            <h2 id="film-facts-heading" className="film-facts-heading">
+              By the numbers
+            </h2>
+          </div>
+
+          <div className="film-facts-columns">
+            {tiles.map((tile, idx) => {
+              const finalDisplay = formatStatTileValue(tile);
+              return (
+                <div key={tile.id} className="film-fact-col">
+                  <div
+                    className="film-fact-num-wrap"
+                    aria-label={`${finalDisplay} ${tile.label}`}
+                  >
+                    <span className="sr-only">{finalDisplay}</span>
+                    <span
+                      ref={(el) => {
+                        factsNumRefs.current[idx] = el;
+                      }}
+                      className="film-fact-num tabular-nums"
+                      aria-hidden="true"
+                    >
+                      {finalDisplay}
+                    </span>
+                  </div>
+                  <p className="film-fact-label">{tile.label}</p>
+                  <p className="film-fact-desc">{tile.description}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* S7 Dusk + CTA: fades in ONLY after dusk settles at p=0.868 */}
+      <section
+        ref={ctaElRef}
+        id="get-started"
+        className="film-cta-bay"
+        style={{ opacity: 0, pointerEvents: "none" }}
+        aria-labelledby="film-cta-heading"
+      >
+        <div className="film-hero-copy-col">
+          <p className="premium-label-small film-eyebrow">
+            START YOUR SCAN
+          </p>
+          <h2 id="film-cta-heading" className="film-hero-headline">
+            Ready to Accelerate Your Career?
+          </h2>
+          <div className="film-hero-actions">
+            <button
+              type="button"
+              onClick={onGetStarted}
+              onFocus={onFocusCta}
+              className="premium-btn-pill premium-btn-light magnetic-btn"
+              aria-label="Scan my resume free with StackPilot"
+            >
+              Scan my resume free
+            </button>
+          </div>
+          <p className="premium-label-small film-cta-limit">{limitSummary}</p>
+        </div>
+      </section>
+
+      {/* S8 End Card: the single DOM <footer> landmark inside the film */}
+      <footer
+        ref={endCardElRef}
+        className="film-end-card"
+        style={{ opacity: 0, pointerEvents: "none" }}
+        data-cursor-theme="dark"
+      >
+        <div className="film-end-inner">
+          <div className="film-end-brand-row">
+            <div className="film-end-wordmark">StackPilot</div>
+            <p className="film-end-tagline">
+              AI-powered career acceleration for developers
+            </p>
+          </div>
+
+          <div className="film-end-rule" aria-hidden="true" />
+
+          <div className="film-end-columns">
+            <div className="film-end-col">
+              <div className="film-end-col-heading">PRODUCT</div>
+              <Link
+                href="/#features"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSkipToFeatures();
+                }}
+                onFocus={onFocusEndCard}
+              >
+                Features
+              </Link>
+              <Link href="/pricing" onFocus={onFocusEndCard}>
+                Pricing
+              </Link>
+              <Link href="/faq" onFocus={onFocusEndCard}>
+                FAQ
+              </Link>
+            </div>
+
+            <div className="film-end-col">
+              <div className="film-end-col-heading">COMPANY</div>
+              <Link href="/about" onFocus={onFocusEndCard}>
+                About
+              </Link>
+              <Link href="/blog" onFocus={onFocusEndCard}>
+                Blog
+              </Link>
+              <Link href="/contact" onFocus={onFocusEndCard}>
+                Contact
+              </Link>
+            </div>
+
+            <div className="film-end-col">
+              <div className="film-end-col-heading">LEGAL</div>
+              <Link
+                href="/privacy"
+                data-cursor="golden"
+                onFocus={onFocusEndCard}
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms"
+                data-cursor="golden"
+                onFocus={onFocusEndCard}
+              >
+                Terms &amp; Conditions
+              </Link>
+            </div>
+          </div>
+
+          <div ref={endRuleElRef} className="film-end-rule is-animated" aria-hidden="true" />
+
+          <div className="film-end-bottom">
+            <p className="film-end-copy">
+              © {new Date().getFullYear()} StackPilot. All rights reserved.
+            </p>
+            <button
+              type="button"
+              onClick={onBackToTop}
+              onFocus={onFocusEndCard}
+              data-cursor="golden"
+              className="film-end-top-btn"
+            >
+              Back to top ↑
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

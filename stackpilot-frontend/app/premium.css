@@ -1492,8 +1492,8 @@ html.auth-redirecting .premium-landing-root {
 .film-wrapper {
   position: relative;
   width: 100%;
-  height: var(--film-wrapper-height, 900svh);
-  min-height: var(--film-wrapper-height, 900svh);
+  height: var(--film-wrapper-height, 1100svh);
+  min-height: var(--film-wrapper-height, 1100svh);
   background: #0d0d0d;
 }
 
@@ -1576,6 +1576,10 @@ html.auth-redirecting .premium-landing-root {
 
 .film-jump-row {
   margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
 }
 
 .film-jump-link {
@@ -1655,6 +1659,220 @@ html.auth-redirecting .premium-landing-root {
 
 .film-chapter-panel.is-hall-panel .film-chapter-body {
   color: #0d0d0d;
+}
+
+/* S6 Facts Bay 4 (Cream Hall hairline columns, no boxes) */
+.film-facts-bay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--nav-h, 96px) + 20px) clamp(24px, 5vw, 72px) 48px;
+  pointer-events: none;
+  z-index: 21;
+}
+
+.film-facts-inner {
+  width: min(1160px, 100%);
+}
+
+.film-facts-head {
+  margin-bottom: clamp(24px, 3.6vh, 42px);
+}
+
+.film-facts-eyebrow {
+  color: #5c4500;
+}
+
+.film-facts-heading {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.2vw, 44px);
+  font-weight: 900;
+  line-height: 1.1;
+  color: #0d0d0d;
+}
+
+.film-facts-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--hairline-on-light);
+  border-bottom: 1px solid var(--hairline-on-light);
+}
+
+.film-fact-col {
+  padding: clamp(18px, 2.5vw, 32px) clamp(14px, 2vw, 24px);
+  border-left: 1px solid var(--hairline-on-light);
+}
+
+.film-fact-col:first-child {
+  border-left: none;
+  padding-left: 0;
+}
+
+.film-fact-num-wrap {
+  margin-bottom: 10px;
+}
+
+.film-fact-num {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.4vw, 68px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #0d0d0d;
+}
+
+.film-fact-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5c4500;
+  margin-bottom: 8px;
+}
+
+.film-fact-desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #0d0d0d;
+}
+
+/* S7 Dusk CTA Overlay */
+.film-cta-bay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--nav-h, 96px) + 28px) clamp(28px, 4vw, 60px) 48px;
+  z-index: 23;
+}
+
+.film-cta-limit {
+  margin-top: 22px;
+  color: rgba(245, 240, 232, 0.78);
+}
+
+/* S8 End Card Footer Landmark */
+.film-end-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: calc(var(--nav-h, 96px) + 16px) clamp(24px, 5vw, 72px) clamp(20px, 3svh, 36px);
+  z-index: 24;
+  color: #f5f0e8;
+}
+
+.film-end-inner {
+  width: min(1160px, 100%);
+  margin: 0 auto;
+}
+
+.film-end-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 32px;
+  margin-bottom: clamp(18px, 3svh, 32px);
+}
+
+.film-end-wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5.4vw, 72px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  color: #f5f0e8;
+}
+
+.film-end-tagline {
+  font-size: clamp(14px, 1.3vw, 17px);
+  color: rgba(245, 240, 232, 0.8);
+  max-width: 340px;
+}
+
+.film-end-rule {
+  height: 1px;
+  width: 100%;
+  background: var(--hairline-on-dark);
+}
+
+.film-end-rule.is-animated {
+  transform-origin: left center;
+}
+
+.film-end-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 48px);
+  padding: clamp(20px, 3.2svh, 38px) 0;
+}
+
+.film-end-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.film-end-col-heading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #f5c842;
+  margin-bottom: 4px;
+}
+
+.film-end-col a {
+  font-size: 15px;
+  color: rgba(245, 240, 232, 0.86);
+  text-decoration: none;
+  width: fit-content;
+  transition: color 120ms ease;
+}
+
+.film-end-col a:hover,
+.film-end-col a:focus-visible {
+  color: #f5c842;
+}
+
+.film-end-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: clamp(14px, 2.2svh, 24px);
+}
+
+.film-end-copy {
+  font-size: 13px;
+  color: rgba(245, 240, 232, 0.72);
+}
+
+.film-end-top-btn {
+  background: transparent;
+  border: 1px solid var(--hairline-on-dark);
+  border-radius: 9999px;
+  padding: 8px 18px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #f5f0e8;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.film-end-top-btn:hover,
+.film-end-top-btn:focus-visible {
+  border-color: #f5c842;
+  color: #f5c842;
 }
 
 /* Hero Scroll Cue */
@@ -1970,6 +2188,21 @@ html.auth-redirecting .premium-landing-root {
   color: #f5c842;
 }
 
+@media (max-width: 900px) {
+  .film-facts-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .film-fact-col:nth-child(odd) {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  .film-fact-col:nth-child(n + 3) {
+    border-top: 1px solid var(--hairline-on-light);
+  }
+}
+
 @media (max-width: 768px) {
   .film-safe-line-v.is-left-42,
   .film-safe-line-v.is-hero-52,
@@ -1985,7 +2218,8 @@ html.auth-redirecting .premium-landing-root {
     display: block;
   }
 
-  .film-overlay-hero {
+  .film-overlay-hero,
+  .film-cta-bay {
     align-items: flex-end;
     padding: calc(var(--nav-h, 72px) + 16px) 20px 32px;
     background: linear-gradient(
@@ -2018,6 +2252,41 @@ html.auth-redirecting .premium-landing-root {
     top: -28px;
     left: 12px;
     font-size: 72px;
+  }
+
+  .film-facts-bay {
+    padding: calc(var(--nav-h, 72px) + 12px) 16px 20px;
+  }
+
+  .film-facts-head {
+    margin-bottom: 14px;
+  }
+
+  .film-fact-col {
+    padding: 12px 10px;
+  }
+
+  .film-fact-desc {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .film-end-card {
+    padding: calc(var(--nav-h, 72px) + 12px) 18px 18px;
+  }
+
+  .film-end-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    padding: 14px 0;
+  }
+
+  .film-end-col {
+    gap: 6px;
+  }
+
+  .film-end-col a {
+    font-size: 13px;
   }
 
   .film-fallback-chapter {
