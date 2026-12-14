@@ -32,7 +32,9 @@ import type {
 } from "./debug-hud";
 import {
   groupFlaggedRanges,
+  groupRowEdgeRanges,
   type FlatFieldSample,
+  type RowEdgeReport,
 } from "./dusk-metrics";
 import type { MeasuredLocalBounds } from "./projection";
 import { createDefaultState, type FilmState } from "./state";
@@ -670,25 +672,60 @@ export function WordsMatterFilm({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
 
-    // Sample across the Dusk transition [0.886 .. 0.924] in 0.005 steps (+ boundaries)
-    const rows: FlatFieldSample[] = [];
-    for (let p = 0.89; p <= 0.9221; p = Number((p + 0.005).toFixed(3))) {
+    // Sample across Dusk [0.890 .. 0.927] (flat-field) and [0.914 .. 1.000] (row-edge & warm darks)
+    const sweepPoints: number[] = [];
+    for (let p = 0.89; p <= 0.9851; p = Number((p + 0.005).toFixed(3))) {
+      sweepPoints.push(p);
+    }
+    sweepPoints.push(1.0);
+
+    const flatFieldRows: FlatFieldSample[] = [];
+    const rowEdgeReports: RowEdgeReport[] = [];
+    let maxRowEdgeDiff = 0;
+    let worstDarkBlueExcess = -Infinity;
+
+    for (const p of sweepPoints) {
       handleScrubProgress(p);
       await waitFrame();
       const sample = reader(p);
-      if (sample) rows.push(sample);
+      if (!sample) continue;
+      if (p <= 0.927) {
+        flatFieldRows.push(sample);
+      }
+      if (p >= 0.914 && sample.rowEdge) {
+        rowEdgeReports.push(sample.rowEdge);
+        if (sample.rowEdge.maxRowEdgeDiff > maxRowEdgeDiff) {
+          maxRowEdgeDiff = sample.rowEdge.maxRowEdgeDiff;
+        }
+        if (sample.rowEdge.worstDarkBlueExcess > worstDarkBlueExcess) {
+          worstDarkBlueExcess = sample.rowEdge.worstDarkBlueExcess;
+        }
+      }
     }
 
-    const flaggedRanges = groupFlaggedRanges(rows);
+    const flaggedRanges = groupFlaggedRanges(flatFieldRows);
     const maxFlaggedSpan = flaggedRanges.reduce(
       (mx, r) => Math.max(mx, r.spanP),
       0,
     );
+    const rowEdgeFlaggedRanges = groupRowEdgeRanges(rowEdgeReports);
+    const rowEdgeFlaggedCount = rowEdgeReports.filter((r) => r.edgeFlagged).length;
+    const finalWorstBlue =
+      worstDarkBlueExcess === -Infinity ? 0 : worstDarkBlueExcess;
+
     const report: DuskSweepReport = {
-      samples: rows,
+      samples: flatFieldRows,
       flaggedRanges,
       maxFlaggedSpan,
-      passed: maxFlaggedSpan <= 0.008,
+      rowEdgeReports,
+      rowEdgeFlaggedRanges,
+      rowEdgeFlaggedCount,
+      maxRowEdgeDiff,
+      worstDarkBlueExcess: finalWorstBlue,
+      passed:
+        maxFlaggedSpan <= 0.008 &&
+        rowEdgeFlaggedCount === 0 &&
+        finalWorstBlue <= 6,
     };
     setDuskSweepReport(report);
     if (typeof window !== "undefined") {
@@ -761,7 +798,7 @@ export function WordsMatterFilm({
 
   const handleFocusCta = useCallback(() => {
     const p = smoothProgressRef.current;
-    if (p < 0.924 || p > 0.948) {
+    if (p < 0.928 || p > 0.948) {
       scrollToFilmProgress(FILM_ANCHOR_PROGRESS.getStarted, 1.0);
     }
   }, [scrollToFilmProgress]);

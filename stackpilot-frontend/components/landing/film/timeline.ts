@@ -114,10 +114,10 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { fromP: 0.824, toP: 0.85, fromU: uSt3 + creepHalf, toU: uSt4 - creepHalf, ease: "power1.inOut" },
     // Slow-creep plateau at Bay 4 Stats (anchor at 0.868)
     { fromP: 0.85, toP: 0.886, fromU: uSt4 - creepHalf, toU: uSt4 + creepHalf, ease: "none" },
-    // Dusk C1 arc pull-back + climb across D1 Golden Hour (0.886..0.903) & D2 Terminator (0.903..0.922)
-    { fromP: 0.886, toP: 0.922, fromU: uSt4 + creepHalf, toU: uCtaDusk, ease: "power1.inOut" },
-    // S7 CTA plateau (0.922..0.950) & S8 End Card plateau (0.950..1.000)
-    { fromP: 0.922, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
+    // Dusk C1 arc pull-back + climb across D1 Golden Hour (0.886..0.903) & D2 Band Exits (0.903..0.926)
+    { fromP: 0.886, toP: 0.926, fromU: uSt4 + creepHalf, toU: uCtaDusk, ease: "power1.inOut" },
+    // S7 CTA plateau (0.926..0.950) & S8 End Card plateau (0.950..1.000)
+    { fromP: 0.926, toP: 1.0, fromU: uCtaDusk, toU: uCtaDusk, ease: "none" },
   ];
 
   cameraSegments.forEach((seg) => {
@@ -317,13 +317,13 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     },
     0.615,
   );
-  // Hall motes stay visible during Hall & ignite into Gold Dusk sparks (fade out as terminator passes floor 0.918..0.922)
+  // Hall motes glow as sparks through shafts & fade before Hall surfaces dissolve (0.916..0.923)
   tl.fromTo(
     state,
     { hallMoteOpacity: 1 },
     {
       hallMoteOpacity: 0,
-      duration: 0.008,
+      duration: 0.007,
       ease: "none",
       immediateRender: false,
     },
@@ -334,25 +334,25 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { duskDustOpacity: 0 },
     {
       duskDustOpacity: 1,
-      duration: 0.014,
+      duration: 0.012,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.91,
+    0.916,
   );
   tl.fromTo(
     state,
     { duskDustOpacity: 1 },
     {
       duskDustOpacity: 0,
-      duration: 0.01,
+      duration: 0.008,
       ease: "power1.in",
       immediateRender: false,
     },
     0.946,
   );
 
-  // D1 Golden Hour [0.886..0.903], D2 Terminator [0.902..0.922], OKLab Sky Warmth [0.886..0.924]
+  // D1 Golden Hour [0.886..0.903], D2 Terminator -> Band Exits [0.902..0.922], OKLab Sky -> Approved CTA Amber Gradient [0.919..0.928]
   tl.fromTo(
     state,
     { duskGoldenProgress: 0 },
@@ -391,14 +391,36 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { duskSkyWarmth: 0.56 },
     {
       duskSkyWarmth: 0.0,
-      duration: 0.0195,
+      duration: 0.022,
       ease: "power1.inOut",
       immediateRender: false,
     },
     0.902,
   );
+  tl.fromTo(
+    state,
+    { ctaGradientMix: 0 },
+    {
+      ctaGradientMix: 1,
+      duration: 0.011,
+      ease: "power1.inOut",
+      immediateRender: false,
+    },
+    0.916,
+  );
+  tl.fromTo(
+    state,
+    { ctaGradientMix: 1 },
+    {
+      ctaGradientMix: 0,
+      duration: 0.008,
+      ease: "power1.out",
+      immediateRender: false,
+    },
+    0.946,
+  );
 
-  // Exposure: S4 threshold adaptation (1 -> 2 -> 1 exact at 0.66) -> stays clean 1.0 through Dusk & CTA!
+  // Exposure: S4 threshold adaptation (1 -> 2 -> 1 exact at 0.66) -> stays clean 1.0 through Dusk & CTA
   tl.fromTo(
     state,
     { exposure: 1 },
@@ -422,7 +444,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     0.616,
   );
 
-  // Background warmth: Void (0) -> Door warmth (0.5) -> Hall Cream (1) -> Dusk settles clean at 0.924
+  // Background warmth: Void (0) -> Door warmth (0.5) -> Hall Cream (1) -> Dusk settles to CTA dark gradient at 0.928
   tl.fromTo(
     state,
     { bgWarmth: 0 },
@@ -461,14 +483,14 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     { bgWarmth: 0.56 },
     {
       bgWarmth: 0.0,
-      duration: 0.0195,
+      duration: 0.022,
       ease: "power1.inOut",
       immediateRender: false,
     },
     0.902,
   );
 
-  // S7 Return Sheet ("Your resume"): rises into last horizon glow [0.918..0.9235], hands off exact at 0.924
+  // S7 Return Sheet ("Your resume"): enters from lower right over final third [0.919..0.928], settles at 0.928
   tl.fromTo(
     state,
     { returnSheetOpacity: 0 },
@@ -478,7 +500,7 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
       ease: "power2.out",
       immediateRender: false,
     },
-    0.918,
+    0.9195,
   );
   tl.fromTo(
     state,
@@ -493,14 +515,25 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
   );
   tl.fromTo(
     state,
+    { returnSheetSettle: 0 },
+    {
+      returnSheetSettle: 1,
+      duration: 0.009,
+      ease: "power2.out",
+      immediateRender: false,
+    },
+    0.919,
+  );
+  tl.fromTo(
+    state,
     { returnSheetFloat: 0 },
     {
       returnSheetFloat: 1,
-      duration: 0.036,
+      duration: 0.026,
       ease: "none",
       immediateRender: false,
     },
-    0.918,
+    0.928,
   );
 
   // Chapter overlays S1-S3
@@ -667,28 +700,28 @@ export function createFilmTimeline(state: FilmState): FilmTimelineController {
     0.875,
   );
 
-  // S7 CTA fades in AFTER Dusk handoff settles at 0.924 [0.924..0.950]
+  // S7 CTA fades in AFTER Dusk handoff settles at 0.928 [0.928..0.950]
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 0 },
     {
       ctaOverlayOpacity: 1,
-      duration: 0.008,
+      duration: 0.006,
       ease: "power1.out",
       immediateRender: false,
     },
-    0.924,
+    0.928,
   );
   tl.fromTo(
     state,
     { ctaOverlayOpacity: 1 },
     {
       ctaOverlayOpacity: 0,
-      duration: 0.008,
+      duration: 0.006,
       ease: "power1.in",
       immediateRender: false,
     },
-    0.942,
+    0.944,
   );
 
   // S8 End Card Footer [0.950 .. 1.000] (5% plateau preserved)
@@ -831,8 +864,8 @@ export function runReversibilityCheck(maxProgress = 1): ReversibilityReport {
       ? [
           0.0, 0.025, 0.1, 0.13, 0.16, 0.2, 0.205, 0.34, 0.5, 0.54, 0.56, 0.58,
           0.6, 0.61, 0.62, 0.66, 0.692, 0.75, 0.808, 0.838, 0.85, 0.868, 0.886,
-          0.895, 0.902, 0.907, 0.912, 0.917, 0.922, 0.924, 0.937, 0.95, 0.975,
-          1.0,
+          0.895, 0.902, 0.912, 0.914, 0.917, 0.92, 0.924, 0.928, 0.939, 0.95,
+          0.975, 1.0,
         ]
       : [0.0, 0.025, 0.1, 0.16, 0.205, 0.275, 0.34];
 

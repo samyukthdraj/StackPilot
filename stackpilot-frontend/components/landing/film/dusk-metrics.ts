@@ -25,6 +25,7 @@ export interface FlatFieldSample {
   avgLab: LabTuple;
   avgHsl: HslTuple;
   flagged: boolean;
+  rowEdge?: RowEdgeReport;
 }
 
 export interface FlaggedProgressRange {
@@ -307,8 +308,70 @@ export interface DuskShaderState {
   goldenHour: number;
   terminatorY: number;
   terminatorActive: number;
-  collapseGlow: number;
+  bandIntensity: number;
+  hallAlpha: number;
   shaftCropY: number;
+}
+
+export const CTA_AMBER_STOPS = {
+  top: "#0d0b08",
+  mid: "#141009",
+  bot: "#261b0b",
+  voidBg: "#0d0d0d",
+} as const;
+
+export function srgbRelativeLuminance(r: number, g: number, b: number): number {
+  const lin = (u: number) => {
+    const v = u / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * Single full-screen vertical sky gradient for D2 exit -> CTA amber scene -> End Card #0d0d0d.
+ * Always passes through warm dark-amber stops (#14110a, #4a3510, CTA amber), never grey or blue.
+ */
+export function evaluateDuskVerticalSkyLinear(
+  skyWarmth: number,
+  ctaGradientMix: number,
+  vNormBottomToTop: number,
+): [number, number, number] {
+  const v = Math.min(1, Math.max(0, vNormBottomToTop));
+  const [baseR, baseG, baseB] = evaluateDuskOklabLinear(skyWarmth);
+
+  if (ctaGradientMix <= 0.0001) {
+    return [baseR, baseG, baseB];
+  }
+
+  const botLin = linearSrgbToOklab(...hexToLinearRgb(CTA_AMBER_STOPS.bot));
+  const midLin = linearSrgbToOklab(...hexToLinearRgb(CTA_AMBER_STOPS.mid));
+  const topLin = linearSrgbToOklab(...hexToLinearRgb(CTA_AMBER_STOPS.top));
+
+  let ctaLab: OkLabColor;
+  if (v <= 0.45) {
+    const t = v / 0.45;
+    ctaLab = {
+      L: botLin.L + (midLin.L - botLin.L) * t,
+      a: botLin.a + (midLin.a - botLin.a) * t,
+      b: botLin.b + (midLin.b - botLin.b) * t,
+    };
+  } else {
+    const t = (v - 0.45) / 0.55;
+    ctaLab = {
+      L: midLin.L + (topLin.L - midLin.L) * t,
+      a: midLin.a + (topLin.a - midLin.a) * t,
+      b: midLin.b + (topLin.b - midLin.b) * t,
+    };
+  }
+
+  const [cr, cg, cb] = oklabToLinearSrgb(ctaLab);
+  const m = Math.min(1, Math.max(0, ctaGradientMix));
+  return [
+    baseR + (cr - baseR) * m,
+    baseG + (cg - baseG) * m,
+    baseB + (cb - baseB) * m,
+  ];
 }
 
 export function computeDuskShaderState(
@@ -327,7 +390,8 @@ export function computeDuskShaderState(
       goldenHour: 0,
       terminatorY: 8.5,
       terminatorActive: 0,
-      collapseGlow: 0,
+      bandIntensity: 0,
+      hallAlpha: 1,
       shaftCropY: 8.5,
     };
   }
@@ -335,32 +399,180 @@ export function computeDuskShaderState(
   const duskMix = smooth(0.886, 0.892, progress);
   const goldenHour = Math.min(1, Math.max(0, duskGoldenProgress));
 
-  // Quadratic ease-in sweep keeps the terminator + 0.5u gold band centered inside camera sightline
-  // at 25% (0.907) and 50% (0.912) before sweeping down past the floor at 0.9185
-  const sweepT = Math.min(1, Math.max(0, duskTerminatorProgress / 0.84));
-  const curvedSweep = 0.55 * sweepT + 0.45 * sweepT * sweepT;
-  const terminatorY = 6.6 + (-3.4 - 6.6) * curvedSweep;
-  const termIn = smooth(0.901, 0.9035, progress);
+  // Terminator sweeps across rising camera frustum: enters top at 0.902 (5.0),
+  // crosses mid-screen at 50% (0.912 -> y=4.3), sits in lower third at 60% (0.914 -> y=3.9, ~70% scrY),
+  // then slides smoothly past bottom edge (0.917 -> y=2.6) and deep below floor (-4.2 at 0.922).
+  const termT = Math.min(1, Math.max(0, duskTerminatorProgress));
+  let terminatorY: number;
+  if (termT <= 0.6) {
+    const k = termT / 0.6;
+    terminatorY = 5.0 + (3.9 - 5.0) * k;
+  } else {
+    const k = (termT - 0.6) / 0.4;
+    const accel = k * k * (0.45 + 0.55 * k);
+    terminatorY = 3.9 + (-4.2 - 3.9) * accel;
+  }
 
-  // Horizon collapse + deterministic flicker-out over [0.918 .. 0.9225] -> clean 0 at handoff 0.924
-  const tailT = Math.min(1, Math.max(0, (progress - 0.918) / 0.0045));
-  const flickerPulse =
-    1.0 + 0.14 * Math.sin(progress * 1150.0) * (1.0 - tailT);
-  const termFade = (1.0 - smooth(0.9185, 0.9225, progress)) * flickerPulse;
-  const terminatorActive = Math.max(0, termIn * termFade);
-
-  // Low collapsing horizon ridge glow peaks around floor collapse [0.912..0.920] and exits by 0.9215
-  const collapseGlow =
-    smooth(0.907, 0.912, progress) *
-    (1.0 - smooth(0.9175, 0.9212, progress)) *
-    Math.max(0, 1.0 + 0.12 * Math.sin(progress * 980.0));
+  const terminatorActive = smooth(0.901, 0.9035, progress);
+  // Gold band brightness fades softly as it exits the lower third (never remains a flat bright bar)
+  const bandIntensity =
+    terminatorActive * (1.0 - smooth(0.9125, 0.9185, progress));
+  // Whole Hall surface is dark (#14110a) once band exits, then dissolves alpha cleanly into CTA amber gradient
+  const hallAlpha = 1.0 - smooth(0.9165, 0.9235, progress);
 
   return {
     duskMix,
     goldenHour,
     terminatorY,
     terminatorActive,
-    collapseGlow,
+    bandIntensity,
+    hallAlpha,
     shaftCropY: progress >= 0.902 ? terminatorY + 0.35 : 8.5,
   };
+}
+
+export interface RowEdgeReport {
+  progress: number;
+  maxRowEdgeDiff: number;
+  fullFrameMaxRowEdgeDiff: number;
+  threshold: number;
+  bandVisibleInFrame: boolean;
+  edgeFlagged: boolean;
+  worstDarkBlueExcess: number;
+  darkBlueFlagged: boolean;
+}
+
+export interface RowEdgeFlaggedRange {
+  startP: number;
+  endP: number;
+  spanP: number;
+  maxDiff: number;
+  threshold: number;
+}
+
+export function analyzeRowEdgesAndWarmDarks(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  progress: number,
+  bandVisibleInFrame: boolean,
+  sheetScreenBox?: { lNorm: number; rNorm: number; tNorm: number; bNorm: number },
+  bottomUpRgba = true,
+): RowEdgeReport {
+  const numBands = 20; // each horizontal band = 5% of frame height
+  const rowsPerBand = Math.max(1, Math.floor(height / numBands));
+  const bandMeans: number[] = [];
+  const fullBandMeans: number[] = [];
+  let worstDarkBlueExcess = -Infinity;
+
+  for (let band = 0; band < numBands; band++) {
+    const y0 = Math.floor((band / numBands) * height);
+    const y1 = Math.min(height, y0 + rowsPerBand);
+    let lumSum = 0;
+    let count = 0;
+    let fullLumSum = 0;
+    let fullCount = 0;
+
+    for (let y = y0; y < y1; y++) {
+      const yNormFromTop = bottomUpRgba
+        ? 1 - (y + 0.5) / height
+        : (y + 0.5) / height;
+      const inSheetY =
+        Boolean(sheetScreenBox) &&
+        yNormFromTop >= (sheetScreenBox?.tNorm ?? 1) - 0.02 &&
+        yNormFromTop <= (sheetScreenBox?.bNorm ?? 0) + 0.02;
+
+      for (let col = 0; col < 24; col++) {
+        const xNorm = (col + 0.5) / 24;
+        const x = Math.min(width - 1, Math.floor(xNorm * width));
+        const idx = (y * width + x) * 4;
+        const r = rgba[idx];
+        const g = rgba[idx + 1];
+        const b = rgba[idx + 2];
+        const lum = srgbRelativeLuminance(r, g, b);
+
+        fullLumSum += lum;
+        fullCount += 1;
+
+        if (
+          inSheetY &&
+          sheetScreenBox &&
+          xNorm >= sheetScreenBox.lNorm - 0.02 &&
+          xNorm <= sheetScreenBox.rNorm + 0.02
+        ) {
+          continue;
+        }
+        lumSum += lum;
+        count += 1;
+        if (lum < 0.12) {
+          const excess = b - r;
+          if (excess > worstDarkBlueExcess) worstDarkBlueExcess = excess;
+        }
+      }
+    }
+
+    bandMeans.push(count > 0 ? lumSum / count : fullCount > 0 ? fullLumSum / fullCount : 0);
+    fullBandMeans.push(fullCount > 0 ? fullLumSum / fullCount : 0);
+  }
+
+  let maxRowEdgeDiff = 0;
+  let fullFrameMaxRowEdgeDiff = 0;
+  for (let i = 0; i < bandMeans.length - 1; i++) {
+    const diff = Math.abs(bandMeans[i + 1] - bandMeans[i]);
+    if (diff > maxRowEdgeDiff) maxRowEdgeDiff = diff;
+    const fDiff = Math.abs(fullBandMeans[i + 1] - fullBandMeans[i]);
+    if (fDiff > fullFrameMaxRowEdgeDiff) fullFrameMaxRowEdgeDiff = fDiff;
+  }
+
+  const threshold = bandVisibleInFrame ? 0.1 : 0.06;
+  return {
+    progress,
+    maxRowEdgeDiff,
+    fullFrameMaxRowEdgeDiff,
+    threshold,
+    bandVisibleInFrame,
+    edgeFlagged: maxRowEdgeDiff > threshold,
+    worstDarkBlueExcess:
+      worstDarkBlueExcess === -Infinity ? 0 : worstDarkBlueExcess,
+    darkBlueFlagged: worstDarkBlueExcess > 6,
+  };
+}
+
+export function groupRowEdgeRanges(
+  reports: readonly RowEdgeReport[],
+  maxStepGap = 0.006,
+): RowEdgeFlaggedRange[] {
+  const ranges: RowEdgeFlaggedRange[] = [];
+  let active: RowEdgeFlaggedRange | null = null;
+
+  for (const r of reports) {
+    if (!r.edgeFlagged) {
+      if (active) {
+        ranges.push(active);
+        active = null;
+      }
+      continue;
+    }
+
+    if (!active || r.progress - active.endP > maxStepGap) {
+      if (active) ranges.push(active);
+      active = {
+        startP: r.progress,
+        endP: r.progress,
+        spanP: 0,
+        maxDiff: r.maxRowEdgeDiff,
+        threshold: r.threshold,
+      };
+    } else {
+      active.endP = r.progress;
+      active.spanP = Number((active.endP - active.startP).toFixed(4));
+      if (r.maxRowEdgeDiff > active.maxDiff) {
+        active.maxDiff = r.maxRowEdgeDiff;
+        active.threshold = r.threshold;
+      }
+    }
+  }
+
+  if (active) ranges.push(active);
+  return ranges;
 }

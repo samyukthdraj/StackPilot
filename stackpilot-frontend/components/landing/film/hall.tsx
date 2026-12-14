@@ -159,6 +159,8 @@ const DUSK_HALL_FRAG = `
   uniform float uGoldenHour;
   uniform float uTerminatorY;
   uniform float uTerminatorActive;
+  uniform float uBandIntensity;
+  uniform float uHallAlpha;
   uniform float uSurfaceKind;
   varying vec3 vWorldPos;
 
@@ -175,15 +177,12 @@ const DUSK_HALL_FRAG = `
 
     vec3 goldenSurface;
     if (uSurfaceKind > 1.5) {
-      // Ceiling / return walls shadow gently warmer -> deep umber overhead
       goldenSurface = mix(uMidAmber, uDeepUmber, 0.35 + 0.5 * (1.0 - xLeftLight));
     } else if (uSurfaceKind > 0.5) {
-      // Hall floor sunlit from left shafts with horizon warmth near wall seam
       float zNear = 1.0 - clamp((vWorldPos.z + 17.2) / 9.5, 0.0, 1.0);
       goldenSurface = mix(uDeepUmber, uMidAmber, 0.25 + 0.55 * xLeftLight);
       goldenSurface = mix(goldenSurface, uWarmDoor, 0.38 * zNear * xLeftLight);
     } else {
-      // Back wall: lower third glowing #e9b84a, mid #f3d27a -> #a8791c, upper #a8791c -> #4a3510
       vec3 lowerWall = mix(uWarmDoor, uSoftGold, xLeftLight * 0.58);
       vec3 midWall = mix(uMidAmber, uSoftGold, xLeftLight * 0.72);
       vec3 upperWall = mix(uDeepUmber, uMidAmber, xLeftLight * 0.65);
@@ -193,20 +192,24 @@ const DUSK_HALL_FRAG = `
       goldenSurface = mix(goldenSurface, upperWall, upperBand);
     }
 
-    vec3 litCol = mix(uCream, goldenSurface, uDuskMix);
+    vec3 litCol = mix(uCream, goldenSurface, clamp(uDuskMix, 0.0, 1.0));
 
-    // D2 Terminator sweep (falloff 0.8 world units, glowing gold band 0.5 world units)
+    // D2 Terminator sweep: dark #14110a strictly clamped [0..1] (never blue-black extrapolation);
+    // broad soft vertical penumbra above & below band keeps adjacent 5% row luminance steps smooth
     float d = vWorldPos.y - uTerminatorY;
-    float darkMask = smoothstep(-0.4, 0.4, d) * uTerminatorActive;
-    float bandCore = exp(-pow(d / 0.14, 2.0)) * uTerminatorActive;
-    float bandHalo = smoothstep(0.28, 0.0, abs(d)) * uTerminatorActive;
+    float darkMask = clamp(smoothstep(-2.1, 1.6, d) * clamp(uTerminatorActive, 0.0, 1.0), 0.0, 1.0);
+    float edgeTaper = 1.0 - 0.34 * smoothstep(3.5, 13.0, abs(vWorldPos.x - 32.0));
+    float aboveFalloff = smoothstep(2.4, 0.0, max(0.0, d));
+    float belowFalloff = smoothstep(1.8, 0.0, max(0.0, -d));
+    float asymHalo = (d >= 0.0 ? aboveFalloff : belowFalloff) * clamp(uBandIntensity, 0.0, 1.0) * edgeTaper;
+    float bandCore = exp(-pow(d / 0.72, 2.0)) * clamp(uBandIntensity, 0.0, 1.0) * edgeTaper;
 
     vec3 col = mix(litCol, uDarkSky, darkMask);
     vec3 edgeBandCol = mix(uWarmDoor, uGold, bandCore);
-    col = mix(col, edgeBandCol, bandHalo * 0.94);
-    col += uGold * bandCore * (0.38 + 0.16 * uGoldenHour);
+    col = mix(col, edgeBandCol, clamp(asymHalo * 0.62, 0.0, 1.0));
+    col += uGold * bandCore * (0.09 + 0.03 * uGoldenHour);
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, clamp(uHallAlpha, 0.0, 1.0));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -214,6 +217,8 @@ const DUSK_HALL_FRAG = `
 
 function createHallDuskMaterial(surfaceKind: 0 | 1 | 2): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
     uniforms: {
       uCream: { value: _creamLinear },
       uSoftGold: { value: _softGoldLinear },
@@ -226,6 +231,8 @@ function createHallDuskMaterial(surfaceKind: 0 | 1 | 2): THREE.ShaderMaterial {
       uGoldenHour: { value: 0 },
       uTerminatorY: { value: 8.5 },
       uTerminatorActive: { value: 0 },
+      uBandIntensity: { value: 0 },
+      uHallAlpha: { value: 1 },
       uSurfaceKind: { value: surfaceKind },
     },
     vertexShader: DUSK_HALL_VERT,
@@ -395,42 +402,50 @@ export function CreamHall({ stateRef, onTextSync }: CreamHallProps) {
       s3StatusDotRef.current.position.x = THREE.MathUtils.lerp(-1.05, 1.05, s3);
     }
 
-    // Bay 5 architectural Dusk hairlines + floor horizon seam stay crisp through D1/D2
-    const showDuskHallProps = state.progress >= 0.882 && state.progress <= 0.925;
+    // Bay 5 architectural Dusk hairlines + floor horizon seam darken seamlessly into #14110a before hall fades
+    const showDuskHallProps = state.progress >= 0.882 && state.progress <= 0.920;
     const duskLineFade =
       THREE.MathUtils.smoothstep(state.progress, 0.882, 0.887) *
-      (1 - THREE.MathUtils.smoothstep(state.progress, 0.916, 0.923));
+      (1 - THREE.MathUtils.smoothstep(state.progress, 0.912, 0.9175));
     if (floorHorizonRef.current) {
       floorHorizonRef.current.visible = showDuskHallProps && duskLineFade > 0.005;
       const mat = floorHorizonRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.42 * duskLineFade;
+      mat.opacity = 0.36 * duskLineFade;
     }
     duskHairlineRefs.current.forEach((m) => {
       if (!m) return;
       m.visible = showDuskHallProps && duskLineFade > 0.005;
       const mat = m.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.28 * duskLineFade;
+      mat.opacity = 0.24 * duskLineFade;
     });
 
-    // Strict #f5f0e8 during Hall & Stats Bay; D1 Golden Hour + D2 Terminator Shader during Dusk (hide cleanly after handoff 0.924)
+    // Strict #f5f0e8 during Hall & Stats Bay; D1 Golden Hour + D2 Band-Exits Shader fading seamlessly into sky gradient
     const dusk = computeDuskShaderState(
       state.progress,
       state.duskGoldenProgress,
       state.duskTerminatorProgress,
     );
     if (hallGroupRef.current) {
-      hallGroupRef.current.visible = state.progress < 0.9235;
+      hallGroupRef.current.visible = dusk.hallAlpha > 0.005;
     }
     const duskMatList = [
       wallDuskMats.wall,
       wallDuskMats.floor,
       wallDuskMats.ceilAndSide,
     ];
+    const needsAlpha = dusk.hallAlpha < 0.999;
     duskMatList.forEach((mat) => {
+      if (mat.transparent !== needsAlpha) {
+        mat.transparent = needsAlpha;
+        mat.depthWrite = !needsAlpha;
+        mat.needsUpdate = true;
+      }
       mat.uniforms.uDuskMix.value = dusk.duskMix;
       mat.uniforms.uGoldenHour.value = dusk.goldenHour;
       mat.uniforms.uTerminatorY.value = dusk.terminatorY;
       mat.uniforms.uTerminatorActive.value = dusk.terminatorActive;
+      mat.uniforms.uBandIntensity.value = dusk.bandIntensity;
+      mat.uniforms.uHallAlpha.value = dusk.hallAlpha;
     });
   });
 

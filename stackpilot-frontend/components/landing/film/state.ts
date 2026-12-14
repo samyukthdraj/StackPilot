@@ -35,7 +35,9 @@ export interface FilmState {
   duskGoldenProgress: number;
   duskTerminatorProgress: number;
   duskSkyWarmth: number;
+  ctaGradientMix: number;
   returnSheetOpacity: number;
+  returnSheetSettle: number;
   returnSheetFloat: number;
   heroOverlayOpacity: number;
   scrollCueOpacity: number;
@@ -79,7 +81,9 @@ export function createDefaultState(): FilmState {
     duskGoldenProgress: 0,
     duskTerminatorProgress: 0,
     duskSkyWarmth: 0,
+    ctaGradientMix: 0,
     returnSheetOpacity: 0,
+    returnSheetSettle: 0,
     returnSheetFloat: 0,
     heroOverlayOpacity: 1,
     scrollCueOpacity: 1,

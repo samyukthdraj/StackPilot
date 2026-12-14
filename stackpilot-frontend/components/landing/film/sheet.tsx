@@ -328,11 +328,11 @@ function createReturnSheetTexture(
     ctx.save();
     ctx.scale(width / BASE_W, height / BASE_H);
 
-    // Matte #f5f0e8 cream sheet
+    // Matte warm-amber lit cream sheet (#f5efe5 -> #ebe1cd)
     const paperGrad = ctx.createLinearGradient(0, 0, BASE_W, BASE_H);
-    paperGrad.addColorStop(0.0, "#f5f0e8");
-    paperGrad.addColorStop(0.7, "#f5f0e8");
-    paperGrad.addColorStop(1.0, "#ece4d6");
+    paperGrad.addColorStop(0.0, "#f5efe5");
+    paperGrad.addColorStop(0.68, "#f2ebde");
+    paperGrad.addColorStop(1.0, "#ebe1cd");
     ctx.fillStyle = paperGrad;
     ctx.fillRect(0, 0, BASE_W, BASE_H);
 
@@ -427,13 +427,17 @@ export function ReturnSheet({
     const t = clock.elapsedTime;
     const idleFloat = prefersReducedMotion ? 0 : Math.sin(t * 1.1) * 0.036;
     const idleRot = prefersReducedMotion ? 0 : Math.sin(t * 0.78) * 0.016;
-    // Subtle scroll-linked float & turntable settles inside right 58% safe zone
+    // Enters from lower-right (+1.45, -2.35) and settles into approved position across final third (0.919..0.928)
+    const enterEase = 1 - Math.pow(1 - state.returnSheetSettle, 3);
+    const enterX = (1 - enterEase) * 1.45;
+    const enterY = (1 - enterEase) * -2.35;
+
     const scrollLift = (state.returnSheetFloat - 0.5) * 0.24;
     const scrollYaw = (state.returnSheetFloat - 0.5) * 0.22;
 
     group.position.set(
-      RETURN_SHEET_CENTER[0],
-      RETURN_SHEET_CENTER[1] + idleFloat + scrollLift,
+      RETURN_SHEET_CENTER[0] + enterX,
+      RETURN_SHEET_CENTER[1] + enterY + idleFloat + scrollLift,
       RETURN_SHEET_CENTER[2],
     );
     group.rotation.set(
@@ -450,14 +454,15 @@ export function ReturnSheet({
     }
     sheetMat.opacity = state.returnSheetOpacity;
 
-    // Periodic ambient scan glint combined with scroll progress across S7
+    // Scan glint starts strictly AFTER ReturnSheet settles into its approved CTA position
     const cyclePos = t % 3.6;
     const ambientGlintT = cyclePos <= 0.85 ? cyclePos / 0.85 : null;
     const scanT =
       ambientGlintT !== null && !prefersReducedMotion
         ? ambientGlintT
         : state.returnSheetFloat;
-    const showGlint = state.returnSheetOpacity > 0.05;
+    const showGlint =
+      state.returnSheetSettle >= 0.999 && state.returnSheetOpacity > 0.05;
     scanMesh.visible = showGlint;
     if (showGlint) {
       const y = THREE.MathUtils.lerp(

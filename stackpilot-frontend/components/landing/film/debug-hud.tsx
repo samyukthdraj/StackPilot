@@ -7,6 +7,8 @@ import { getFilmCameraPath, type SpeedSample } from "./camera-path";
 import type {
   FlaggedProgressRange,
   FlatFieldSample,
+  RowEdgeFlaggedRange,
+  RowEdgeReport,
 } from "./dusk-metrics";
 import {
   evaluateDoorLeafClearance,
@@ -48,6 +50,11 @@ export interface DuskSweepReport {
   samples: FlatFieldSample[];
   flaggedRanges: FlaggedProgressRange[];
   maxFlaggedSpan: number;
+  rowEdgeReports: RowEdgeReport[];
+  rowEdgeFlaggedRanges: RowEdgeFlaggedRange[];
+  rowEdgeFlaggedCount: number;
+  maxRowEdgeDiff: number;
+  worstDarkBlueExcess: number;
   passed: boolean;
 }
 
@@ -205,17 +212,38 @@ export function FilmDebugHud({
           </span>
         )}
         {flatFieldSample && (
-          <span
-            className="film-debug-badge"
-            style={{
-              color: flatFieldSample.flagged ? "#fca5a5" : "#86efac",
-            }}
-          >
-            FlatField: {flatFieldSample.sharePct.toFixed(0)}%{" "}
-            {flatFieldSample.dominantHex} · S={flatFieldSample.avgHsl.s.toFixed(2)} L=
-            {flatFieldSample.avgHsl.l.toFixed(2)}
-            {flatFieldSample.flagged ? " FLAGGED" : ""}
-          </span>
+          <>
+            <span
+              className="film-debug-badge"
+              style={{
+                color: flatFieldSample.flagged ? "#fca5a5" : "#86efac",
+              }}
+            >
+              FlatField: {flatFieldSample.sharePct.toFixed(0)}%{" "}
+              {flatFieldSample.dominantHex} · S=
+              {flatFieldSample.avgHsl.s.toFixed(2)} L=
+              {flatFieldSample.avgHsl.l.toFixed(2)}
+              {flatFieldSample.flagged ? " FLAGGED" : ""}
+            </span>
+            {flatFieldSample.rowEdge && (
+              <span
+                className="film-debug-badge"
+                style={{
+                  color:
+                    flatFieldSample.rowEdge.edgeFlagged ||
+                    flatFieldSample.rowEdge.darkBlueFlagged
+                      ? "#fca5a5"
+                      : "#86efac",
+                }}
+              >
+                RowEdge: {flatFieldSample.rowEdge.maxRowEdgeDiff.toFixed(3)} /{" "}
+                {flatFieldSample.rowEdge.threshold.toFixed(2)} · B-R=
+                {flatFieldSample.rowEdge.worstDarkBlueExcess}
+                {flatFieldSample.rowEdge.edgeFlagged ? " EDGE-FAIL" : ""}
+                {flatFieldSample.rowEdge.darkBlueFlagged ? " BLUE-FAIL" : ""}
+              </span>
+            )}
+          </>
         )}
       </div>
 
@@ -345,13 +373,30 @@ export function FilmDebugHud({
                 {duskSweepReport.passed ? "PASS" : "FAIL"} · maxFlaggedSpan=
                 {duskSweepReport.maxFlaggedSpan.toFixed(3)} (limit 0.008)
               </div>
+              <div style={{ fontSize: 10, marginTop: 3 }}>
+                RowEdge (0.914..1.0): maxDiff=
+                {duskSweepReport.maxRowEdgeDiff.toFixed(3)} · flaggedSteps=
+                {duskSweepReport.rowEdgeFlaggedCount} · worst B-R=
+                {duskSweepReport.worstDarkBlueExcess} (limit 6)
+              </div>
               {duskSweepReport.flaggedRanges.length > 0 && (
                 <div style={{ fontSize: 10, marginTop: 4 }}>
-                  Flagged:{" "}
+                  Flat Flagged:{" "}
                   {duskSweepReport.flaggedRanges
                     .map(
                       (r) =>
                         `[${r.startP.toFixed(3)}..${r.endP.toFixed(3)}] (${r.maxSharePct.toFixed(0)}% ${r.sampleDominantHex})`,
+                    )
+                    .join(" | ")}
+                </div>
+              )}
+              {duskSweepReport.rowEdgeFlaggedRanges.length > 0 && (
+                <div style={{ fontSize: 10, marginTop: 3 }}>
+                  Edge Flagged:{" "}
+                  {duskSweepReport.rowEdgeFlaggedRanges
+                    .map(
+                      (r) =>
+                        `[${r.startP.toFixed(3)}..${r.endP.toFixed(3)}] (diff=${r.maxDiff.toFixed(3)} > ${r.threshold.toFixed(2)})`,
                     )
                     .join(" | ")}
                 </div>

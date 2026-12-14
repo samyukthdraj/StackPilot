@@ -333,7 +333,7 @@ export function getFilmCameraPath(): FilmCameraPath {
     },
     {
       name: "ctaDusk",
-      progress: 0.937,
+      progress: 0.939,
       u: (lenVoid + lenArc + lenHall + lenDusk) / totalLength,
       lookAt: new THREE.Vector3(
         RETURN_SHEET_CENTER[0],
@@ -437,7 +437,7 @@ export function runCameraPathAssertions(
     ["Station 2", 0.75, waypointMap.station2.position.x],
     ["Station 3", 0.808, waypointMap.station3.position.x],
     ["Station 4 Stats", 0.868, waypointMap.station4.position.x],
-    ["CTA Dusk", 0.937, waypointMap.ctaDusk.position.x],
+    ["CTA Dusk", 0.939, waypointMap.ctaDusk.position.x],
     ["End Card", 0.975, waypointMap.ctaDusk.position.x],
   ];
 

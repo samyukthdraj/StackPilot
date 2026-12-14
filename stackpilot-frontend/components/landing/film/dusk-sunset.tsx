@@ -79,45 +79,6 @@ function createFloorShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createHorizonGlowMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uGold: { value: new THREE.Color(PALETTE.gold) },
-      uWarmDoor: { value: new THREE.Color(PALETTE.warmDoor) },
-      uUmber: { value: new THREE.Color("#4a3510") },
-      uGlow: { value: 0 },
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uGold;
-      uniform vec3 uWarmDoor;
-      uniform vec3 uUmber;
-      uniform float uGlow;
-      varying vec2 vUv;
-      void main() {
-        float centerX = 1.0 - smoothstep(0.0, 0.55, abs(vUv.x - 0.5));
-        float band = exp(-pow((vUv.y - 0.14) / 0.11, 2.0));
-        float rise = (1.0 - smoothstep(0.05, 0.82, vUv.y)) * centerX;
-        vec3 col = mix(uUmber, uWarmDoor, smoothstep(0.1, 0.65, rise + band * 0.5));
-        col = mix(col, uGold, band * 0.85 * centerX);
-        float alpha = (band * 0.9 + rise * 0.55) * uGlow;
-        if (alpha <= 0.002) discard;
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-}
-
 interface DuskSunsetProps {
   stateRef: React.RefObject<FilmState>;
   tier: QualityTier;
@@ -129,22 +90,21 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
   const shadowRefs = useRef<Array<THREE.Mesh | null>>([]);
   const shadowMatRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
   const silhouetteGroupRef = useRef<THREE.Group>(null);
-  const horizonMeshRef = useRef<THREE.Mesh>(null);
+  const silMat1Ref = useRef<THREE.MeshBasicMaterial>(null);
+  const silMat2Ref = useRef<THREE.MeshBasicMaterial>(null);
 
   const shaftMats = useMemo(
     () => SHAFT_SPECS.map((s) => createShaftShaderMaterial(s.baseOpacity)),
     [],
   );
   const floorShadowTex = useMemo(() => createFloorShadowTexture(), []);
-  const horizonMat = useMemo(() => createHorizonGlowMaterial(), []);
 
   useEffect(() => {
     return () => {
       shaftMats.forEach((m) => m.dispose());
       floorShadowTex.dispose();
-      horizonMat.dispose();
     };
-  }, [shaftMats, floorShadowTex, horizonMat]);
+  }, [shaftMats, floorShadowTex]);
 
   const activeShaftCount = tier === "LOW" ? 1 : tier === "MEDIUM" ? 2 : 3;
 
@@ -154,7 +114,7 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
     if (!grp) return;
 
     const p = state.progress;
-    const showDuskStage = p >= 0.882 && p <= 0.928;
+    const showDuskStage = p >= 0.882 && p <= 0.926;
     grp.visible = showDuskStage;
     if (!showDuskStage) return;
 
@@ -166,7 +126,7 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
 
     // D1 -> D2 shafts: slow lateral drift as a function of progress; shorten from top as terminator descends
     const shaftIn = THREE.MathUtils.smoothstep(p, 0.886, 0.893);
-    const shaftOut = 1 - THREE.MathUtils.smoothstep(p, 0.914, 0.922);
+    const shaftOut = 1 - THREE.MathUtils.smoothstep(p, 0.913, 0.919);
     const shaftIntensity = shaftIn * shaftOut;
 
     SHAFT_SPECS.forEach((spec, idx) => {
@@ -182,10 +142,10 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       }
     });
 
-    // Long soft floor shadows of architectural hairlines + silhouette across Bay 4/5 floor
+    // Long soft floor shadows fade cleanly into the darkening floor (#14110a) without hard cut
     const shadowFade =
       THREE.MathUtils.smoothstep(p, 0.886, 0.892) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.912, 0.92));
+      (1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
     FLOOR_SHADOW_XS.forEach((baseX, idx) => {
       const mesh = shadowRefs.current[idx];
       const mat = shadowMatRefs.current[idx];
@@ -200,21 +160,20 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       }
     });
 
-    // Bay 5 specimen silhouette appears only after Stats Bay 4 text fades so Stats box stays spotless
+    // Bay 5 specimen silhouette fades seamlessly into darkened wall (#14110a) as terminator crosses it
     if (silhouetteGroupRef.current) {
-      silhouetteGroupRef.current.visible = p >= 0.882 && p <= 0.924;
-    }
-
-    if (horizonMeshRef.current) {
-      horizonMeshRef.current.visible = dusk.collapseGlow > 0.005;
-      const hMat = horizonMeshRef.current.material as THREE.ShaderMaterial;
-      hMat.uniforms.uGlow.value = dusk.collapseGlow;
+      const silFade =
+        THREE.MathUtils.smoothstep(p, 0.882, 0.887) *
+        (1 - THREE.MathUtils.smoothstep(p, 0.912, 0.9185));
+      silhouetteGroupRef.current.visible = silFade > 0.005;
+      if (silMat1Ref.current) silMat1Ref.current.opacity = 0.42 * silFade;
+      if (silMat2Ref.current) silMat2Ref.current.opacity = 0.38 * silFade;
     }
   });
 
   return (
     <group ref={groupRef} visible={false}>
-      {/* Bay 5 Architectural Silhouette (distinct form recognizable until terminator sweeps past floor) */}
+      {/* Bay 5 Architectural Silhouette (fades seamlessly with wall darkening) */}
       <group
         ref={silhouetteGroupRef}
         position={[30.2, -0.35, HALL_WALL_Z + 0.06]}
@@ -222,11 +181,21 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
       >
         <mesh>
           <ringGeometry args={[0.72, 0.96, 36]} />
-          <meshBasicMaterial color="#4a3510" transparent opacity={0.42} />
+          <meshBasicMaterial
+            ref={silMat1Ref}
+            color="#4a3510"
+            transparent
+            opacity={0}
+          />
         </mesh>
         <mesh position={[0, -1.35, 0]}>
           <planeGeometry args={[2.1, 0.025]} />
-          <meshBasicMaterial color="#4a3510" transparent opacity={0.38} />
+          <meshBasicMaterial
+            ref={silMat2Ref}
+            color="#4a3510"
+            transparent
+            opacity={0}
+          />
         </mesh>
       </group>
 
@@ -269,17 +238,6 @@ export function DuskSunset({ stateRef, tier }: DuskSunsetProps) {
           <planeGeometry args={[spec.width, 15.5]} />
         </mesh>
       ))}
-
-      {/* Low Collapsing Horizon Ridge Glow (bottom edge only so upper twilight stays dark) */}
-      <mesh
-        ref={horizonMeshRef}
-        position={[37.8, 5.1, HALL_WALL_Z + 0.25]}
-        material={horizonMat}
-        visible={false}
-        renderOrder={2}
-      >
-        <planeGeometry args={[42, 3.2]} />
-      </mesh>
     </group>
   );
 }

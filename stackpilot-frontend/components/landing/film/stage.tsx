@@ -23,6 +23,7 @@ import type {
 } from "./debug-hud";
 import {
   analyzeRgbaBufferFlatField,
+  analyzeRowEdgesAndWarmDarks,
   type FlatFieldSample,
 } from "./dusk-metrics";
 import type { MeasuredLocalBounds } from "./projection";
@@ -174,12 +175,27 @@ function DemandBridge({
         gridFullBufRef.current = new Uint8Array(needed);
       }
       glCtx.readPixels(0, 0, dbW, dbH, glCtx.RGBA, glCtx.UNSIGNED_BYTE, gridFullBufRef.current);
-      return analyzeRgbaBufferFlatField(
+      const p = overrideProgress ?? stateRef.current.progress;
+      const sample = analyzeRgbaBufferFlatField(
         gridFullBufRef.current,
         dbW,
         dbH,
-        overrideProgress ?? stateRef.current.progress,
+        p,
       );
+      const bandVisibleInFrame = p >= 0.902 && p <= 0.9185;
+      const hasReturnSheet = stateRef.current.returnSheetOpacity > 0.05 || (p >= 0.919 && p <= 0.953);
+      sample.rowEdge = analyzeRowEdgesAndWarmDarks(
+        gridFullBufRef.current,
+        dbW,
+        dbH,
+        p,
+        bandVisibleInFrame,
+        hasReturnSheet
+          ? { lNorm: 0.51, rNorm: 0.86, tNorm: 0.16, bNorm: 0.91 }
+          : undefined,
+        true,
+      );
+      return sample;
     };
     onRegisterFrameReader(reader);
     return () => onRegisterFrameReader(null);
@@ -273,7 +289,7 @@ function DemandBridge({
         if (
           onSheetBrightnessSample &&
           (stateRef.current.progress <= 0.08 ||
-            (stateRef.current.progress >= 0.924 &&
+            (stateRef.current.progress >= 0.928 &&
               stateRef.current.progress <= 0.95))
         ) {
           let bestLum = -1;
@@ -374,14 +390,27 @@ function DemandBridge({
             glCtx.UNSIGNED_BYTE,
             gridFullBufRef.current,
           );
-          onFlatFieldSample(
-            analyzeRgbaBufferFlatField(
-              gridFullBufRef.current,
-              dbW,
-              dbH,
-              stateRef.current.progress,
-            ),
+          const p = stateRef.current.progress;
+          const ff = analyzeRgbaBufferFlatField(
+            gridFullBufRef.current,
+            dbW,
+            dbH,
+            p,
           );
+          const bandVisibleInFrame = p >= 0.902 && p <= 0.9185;
+          const hasReturnSheet = stateRef.current.returnSheetOpacity > 0.05;
+          ff.rowEdge = analyzeRowEdgesAndWarmDarks(
+            gridFullBufRef.current,
+            dbW,
+            dbH,
+            p,
+            bandVisibleInFrame,
+            hasReturnSheet
+              ? { lNorm: 0.51, rNorm: 0.86, tNorm: 0.16, bNorm: 0.91 }
+              : undefined,
+            true,
+          );
+          onFlatFieldSample(ff);
         }
       }
     }

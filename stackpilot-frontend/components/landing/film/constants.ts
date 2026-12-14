@@ -23,13 +23,13 @@ export const FILM_DAMP_LAMBDA = 14;
 export const NAV_FLIP_PROGRESS = 0.61;
 
 /** Scroll progress where cream navbar flips back to transparent dark (D2 terminator dark sky). */
-export const NAV_UNFLIP_PROGRESS = 0.91;
+export const NAV_UNFLIP_PROGRESS = 0.909;
 
 export const FILM_ANCHOR_PROGRESS = {
   howItWorks: 0.11,
   features: 0.692,
   facts: 0.868,
-  getStarted: 0.937,
+  getStarted: 0.939,
 } as const;
 
 export const PLAYFAIR_REGULAR_WOFF =
