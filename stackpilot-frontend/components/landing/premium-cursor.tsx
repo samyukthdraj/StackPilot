@@ -7,7 +7,8 @@ import { useGSAP } from "@gsap/react";
 import { useMotion } from "@/components/providers/motion-provider";
 
 const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
-const INTERACTIVE_SELECTOR = 'a, button, [role="button"], [data-cursor]';
+const INTERACTIVE_SELECTOR =
+  'a, button, .premium-btn-pill, [role="button"], [role="tab"], label, summary, [data-cursor]';
 const FORM_INPUT_SELECTOR = "input, textarea, select, [contenteditable]";
 
 function subscribeFinePointer(callback: () => void) {
@@ -83,7 +84,8 @@ export function PremiumCursor() {
         return;
       }
 
-      gsap.set([dotTrack, ringTrack], { xPercent: -50, yPercent: -50 });
+      gsap.set(dotTrack, { xPercent: 0, yPercent: 0 });
+      gsap.set(ringTrack, { xPercent: -50, yPercent: -50 });
       gsap.set([dotInner, ringInner], { scale: 1 });
 
       const moveDotX = gsap.quickTo(dotTrack, "x", {
@@ -135,8 +137,8 @@ export function PremiumCursor() {
         isCurrentlyHovering = hover;
 
         gsap.to(ringInner, {
-          scale: hover ? 1.3 : 1,
-          duration: 0.14,
+          scale: hover ? 0.75 : 1,
+          duration: 0.12,
           ease: "power2.out",
           overwrite: "auto",
         });
@@ -196,16 +198,21 @@ export function PremiumCursor() {
       };
 
       const handlePointerDown = () => {
-        setHoverVisual(false, false);
+        const restRingScale = isCurrentlyHovering ? 0.75 : 1;
         gsap.fromTo(
           dotInner,
-          { scale: 0.8 },
-          { scale: 1, duration: 0.18, ease: "power2.out", overwrite: "auto" },
+          { scale: 0.88 },
+          { scale: 1, duration: 0.14, ease: "power2.out", overwrite: "auto" },
         );
         gsap.fromTo(
           ringInner,
-          { scale: 1.3 },
-          { scale: 1, duration: 0.22, ease: "power2.out", overwrite: "auto" },
+          { scale: isCurrentlyHovering ? 0.92 : 1.18 },
+          {
+            scale: restRingScale,
+            duration: 0.18,
+            ease: "power2.out",
+            overwrite: "auto",
+          },
         );
       };
 
@@ -237,15 +244,16 @@ export function PremiumCursor() {
   return (
     <>
       <div ref={dotTrackRef} className="premium-cursor" aria-hidden="true">
-        <div ref={dotInnerRef} className="premium-cursor-dot">
+        <div ref={dotInnerRef} className="premium-cursor-head">
+          <span className="premium-cursor-dot" />
           <svg
             className="premium-cursor-icon"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="#ffffff"
+            width="16"
+            height="18"
+            viewBox="0 0 16 18"
+            overflow="visible"
           >
-            <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.83-4.83 2.3 5.42c.1.23.36.33.59.23l2.42-1.03c.23-.1.33-.36.23-.59l-2.35-5.54 6.33.61c.32.03.52-.34.33-.6l-15.15-15.6c-.23-.24-.6-.08-.6.23z" />
+            <path d="M0 0 L0 15.2 L4.1 11.4 L6.9 17.4 L9.2 16.4 L6.4 10.4 L11.8 10.4 Z" />
           </svg>
         </div>
       </div>
